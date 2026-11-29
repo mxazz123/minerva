@@ -127,10 +127,8 @@ function iconButton(path: string, label: string, onClick: () => void): HTMLButto
   return button;
 }
 
-/** What opens the item's page on maplestory.market, where its listings and prices are. */
-const MARKET_LOOK_UP = "Look it up on maplestory.market";
 const openMarket = () => invoke("item_card_open_market");
-const marketButton = () => iconButton("M9 3h4v4M13 3L7.5 8.5M11.5 9.5V13h-8.5V4.5H6.5", MARKET_LOOK_UP, openMarket);
+const openMeowdb = () => invoke("item_card_open_meowdb");
 
 /** A field in the market section, open: what is there selected, Enter to keep what is
  * typed, Esc to leave everything as it was. Leaving it keeps what is typed, unless `onLeave`
@@ -332,9 +330,7 @@ function removeQuestion(line: MarketLine, prices: number): HTMLElement {
   return box;
 }
 
-/** The Market Lines under a rule: the heading, with the buttons that add a line and look
- * the item up on maplestory.market, then each line, or what the market section has open in
- * its place, and at the foot the look-up again, in words. */
+/** The Market Lines under a rule, with the same lookup in the heading and at the foot. */
 function marketSection(card: ItemCard): HTMLElement {
   const section = document.createElement("div");
   section.className = "item-card-market";
@@ -343,7 +339,10 @@ function marketSection(card: ItemCard): HTMLElement {
   const add = iconButton("M8 3.5v9M3.5 8h9", "Add a market line to every card", () =>
     invoke("act", { action: "addCardMarketLine" }),
   );
-  head.append(span("label", "Market"), add, marketButton());
+  const site = card.marketRows ? "maplestory.market" : "MeowDB";
+  const openItem = card.marketRows ? openMarket : openMeowdb;
+  const lookup = iconButton("M9 3h4v4M13 3L7.5 8.5M11.5 9.5V13h-8.5V4.5H6.5", `Look it up on ${site}`, openItem);
+  head.append(span("label", "Market"), add, lookup);
   section.append(head);
   if (card.marketRows) {
     section.append(
@@ -352,6 +351,7 @@ function marketSection(card: ItemCard): HTMLElement {
     );
   }
   const edit = card.marketEdit;
+  const hasNiaPrices = card.market.some(({ id, price }) => id.startsWith("niadb:") && price !== null);
   for (const line of card.market) {
     if (edit?.line !== line.id) section.append(lineRow(line));
     else if (edit.field === "price") section.append(...priceField(card, line, edit.notAPrice));
@@ -360,10 +360,16 @@ function marketSection(card: ItemCard): HTMLElement {
   }
   if (edit?.field === "name" && edit.line === null) section.append(...nameField(null, edit.problem));
   // One link, the site's name in it blue: the credit for its prices while they show.
-  const foot = link(card.marketRows ? "Prices from " : "Look it up on ", "Open the item's page on maplestory.market", openMarket);
+  const foot = link(card.marketRows ? "Prices from " : "Look it up on ", `Open the item's page on ${site}`, openItem);
   foot.classList.add("item-card-market-foot");
-  foot.append(span("site", "maplestory.market"));
+  foot.append(span("site", site));
   section.append(foot);
+  if (hasNiaPrices) {
+    const nia = link("Prices from ", "Open the NiaDB Free Market", () => invoke("open_nia_market"));
+    nia.classList.add("item-card-market-foot");
+    nia.append(span("site", "NiaDB"));
+    section.append(nia);
+  }
   return section;
 }
 
@@ -402,7 +408,7 @@ function creditFooter(text: string) {
 function renderCard(card: ItemCard) {
   title.replaceChildren(
     itemIcon(card.icon),
-    link(card.name, `Open ${card.name} on MeowDB`, () => invoke("item_card_open_meowdb")),
+    link(card.name, `Open ${card.name} on MeowDB`, openMeowdb),
   );
   const prices = document.createElement("dl");
   prices.className = "item-card-prices";

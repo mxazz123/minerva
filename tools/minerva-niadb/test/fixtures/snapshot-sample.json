@@ -1,0 +1,10 @@
+{
+  "version": 2,
+  "source": "niadb",
+  "world": "Windia",
+  "observedAt": "2026-11-29T15:00:00+08:00",
+  "items": [
+    { "gameItemId": "02043102", "lowestAsk": 1000, "usualPrice": 1234, "observedAt": "2026-11-29T14:58:03+08:00" },
+    { "gameItemId": "02002002", "usualPrice": 3200 }
+  ]
+}

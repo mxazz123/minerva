@@ -10,6 +10,16 @@ Its map and mob data come from the files [OSMS Data Explorer](https://osmsdataex
 
 Download the latest Windows installer from [Releases](https://github.com/itechify/minerva/releases/latest). Each release says which file to pick. Minerva isn't made, endorsed or supported by NEXON, and using any third-party tool with MapleStory is at your own risk. Help & Setup's About & Credits credits the data, the recognition model and the typeface, and [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) lists everything bundled.
 
+## NiaDB market prices
+
+This fork adds a [Market Import tool](tools/minerva-niadb/README.md) for Minerva. It accepts saved price
+snapshots and can query a live feed once NiaDB approves access. It works separately from the desktop app,
+which consumes queued files while it runs.
+
+Market data is provided by [NiaDB Free Market](https://meowdb.com/msclassic/free-market).
+See [NiaDB's reuse policy](https://meowdb.com/reuse) for API permission and rate limits.
+The Item Card and Deal Finder link back to NiaDB when they show its imported figures.
+
 ## Layout
 
 Architecture and test rules live in [AGENTS.md](AGENTS.md).

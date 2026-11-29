@@ -416,6 +416,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             act,
+            open_nia_market,
             page_height,
             page_width,
             view::page_view,
@@ -1257,6 +1258,11 @@ fn open_in_browser(app: &AppHandle, url: &str) {
     if let Err(e) = app.opener().open_url(url, None::<&str>) {
         error!("couldn't open {url}: {e}");
     }
+}
+
+#[tauri::command]
+fn open_nia_market(app: AppHandle) {
+    open_in_browser(&app, "https://meowdb.com/msclassic/free-market");
 }
 
 /// The overlay window, kept in line with the panel state. Window properties are only

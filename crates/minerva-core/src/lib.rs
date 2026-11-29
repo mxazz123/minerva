@@ -2652,6 +2652,7 @@ impl Minerva {
             on: self.deal_finder.on,
             deal_line: deal_line.map(|line| line.name().to_string()),
             from_market: matches!(deal_line, Some(DealLine::Source(_))),
+            from_nia_db: deal_line.is_some_and(|line| line.id().starts_with("niadb:")),
             choices,
             market_prices: from_market,
             margin_percent: self.settings.deal_margin_percent,

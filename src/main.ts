@@ -151,7 +151,7 @@ type PanelState = {
   grindTracker: { on: boolean; open: boolean };
   search: SearchState;
   /** Mirror of `minerva_core::DealFinderView`. */
-  dealFinder: { on: boolean; dealLine: string | null; fromMarket: boolean; marginPercent: number; shopFound: boolean };
+  dealFinder: { on: boolean; dealLine: string | null; fromMarket: boolean; fromNiaDb?: boolean; marginPercent: number; shopFound: boolean };
 };
 
 const panelEl = byId("panel");
@@ -224,6 +224,8 @@ const settingsButton = byId("settings-button");
 const dealFinderEl = byId("deal-finder");
 const dealState = byId("deal-state");
 const dealDetail = byId("deal-detail");
+const dealNiaCredit = byId("deal-nia-credit");
+dealNiaCredit.addEventListener("click", () => invoke("open_nia_market"));
 const iconArt = byId("icon-art") as HTMLImageElement;
 const resultsHeader = resultsHead();
 resultsTable.append(resultsHeader);
@@ -1008,6 +1010,7 @@ function renderDealFinder(panel: PanelState) {
   const compared = deal.fromMarket ? `maplestory.market's ${deal.dealLine}` : deal.dealLine;
   const line = compared ? `Comparing with ${compared}` : "No Market Line to compare with";
   dealDetail.textContent = deal.marginPercent > 0 ? `${line}, ${deal.marginPercent}% below` : line;
+  dealNiaCredit.hidden = !deal.fromNiaDb;
   const key = panel.hotkeys.dealFinder;
   const off = byId("deal-off");
   off.title = key && hotkeyAvailable(key, panel.unavailableHotkeys) ? `Turn off (${keyLabel(key)})` : "Turn off";

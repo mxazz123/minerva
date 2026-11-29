@@ -47,6 +47,8 @@ pub struct DealFinderView {
     pub deal_line: Option<String>,
     /// The Deal Line is one of maplestory.market's figures: the panel credits it.
     pub from_market: bool,
+    /// The Deal Line contains prices imported from NiaDB.
+    pub from_nia_db: bool,
     /// What the Settings window offers as the Deal Line: maplestory.market's figures while
     /// they are on, then the player's Market Lines.
     pub choices: Vec<DealLineChoice>,

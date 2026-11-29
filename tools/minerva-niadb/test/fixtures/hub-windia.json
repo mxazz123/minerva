@@ -1,0 +1,24 @@
+{
+  "table": {
+    "rows": [
+      {
+        "iconKey": "2000100",
+        "name": "Synthetic item 100",
+        "price": 1100,
+        "ask": 1000
+      },
+      {
+        "iconKey": "2000101",
+        "name": "Synthetic item 101",
+        "price": 1101,
+        "ask": 1001
+      },
+      {
+        "iconKey": "2000102",
+        "name": "Synthetic item 102",
+        "price": 1102,
+        "ask": 1002
+      }
+    ]
+  }
+}

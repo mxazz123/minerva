@@ -1485,7 +1485,8 @@ under the last line, as it has no corner grips.
   known") is 12px regular Panel Ink Steel.
 - **Market:** under a Panel Rule, a heading row: "Market" in 12px bold Panel Ink Steel at the left, and at its right two
   light 19px icon buttons, 5px apart: a + that adds a Market Line ("Add a market line to every card"), and an arrow out
-  of a box that opens the item's page on maplestory.market. Under it, 2px down,
+  of a box that opens the item's page on maplestory.market while those prices are on. With those prices off, the arrow
+  opens the item's MeowDB page. Under it, 2px down,
   maplestory.market's two rows while they're on, "Going rate" and "Cheapest now", then a row per Market Line, all 1px
   apart and set as the figures above. maplestory.market's rows are text, not links: the figure in 13px bold ("120
   mesos"), or why there's none in 12px regular Panel Ink Steel, and
@@ -1493,10 +1494,11 @@ under the last line, as it has no corner grips.
   the item's price on it right-aligned in 13px bold, or "Not set" in 12px regular Panel Ink Steel.
   Both are links, as the item's name is: the name opens its name field ("Rename or remove “Typical”"), the price its
   price field, with the day it was set in its tooltip. At the section's foot, 2px down, "Prices from maplestory.market"
-  while its rows show (its credit), otherwise "Look it up on maplestory.market", in 11px/14px at the left, one link:
-  Panel Ink Steel with "maplestory.market" in Portal Blue at rest, so it reads as a link among the card's quiet ones;
+  while its rows show (its credit), otherwise "Look it up on MeowDB", in 11px/14px at the left, one link:
+  Panel Ink Steel with the site's name in Portal Blue at rest, so it reads as a link among the card's quiet ones;
   all Portal Blue and underlined under the pointer, all Frame Navy pressed; opening the same page: the look-up in words,
-  under every line, there with no lines too.
+  under every line, there with no lines too. If a Market Line with a NiaDB price is visible, a second footer link,
+  "Prices from NiaDB", opens its Free Market.
 - **Price field:** the price's place taken by the app's text input, set smaller to sit in the row (padding 2px 6px,
   13px/17px bold, right-aligned; Panel Ink Slate placeholder "450,000 or 450k"), the line's name kept at its left; under
   the row, 11px/14px, "Enter keeps it · Esc cancels · empty clears" in Panel Ink Steel, or why the entry isn't a price
