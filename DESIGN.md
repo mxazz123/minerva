@@ -1574,11 +1574,10 @@ state in regular, "Comparing with Typical", or "Comparing with
 maplestory.market's Going rate" (and its Deal Margin) under it in 12px Panel Ink Steel, and a Turn off text button.
 While it is on, the collapsed icon's owl is the detective owl at its own 42 pixels.
 
-### Map EXP
-In the Grind Tracker, Map EXP opens a local log sorted by EXP per hour. Its summary shows the current
-run on the confirmed map. The details give the map name, elapsed time, EXP earned and time to the next
-five-minute checkpoint. Best maps opens mcwo.app with class, level and a solo filter when applicable.
-The local log shares no character names or runs with the site.
+### Map median
+The Grind Tracker has one line above the gauge. It shows the community EXP/h median for this map,
+starting level, class path and solo or party mode. The tooltip identifies the group and player count.
+Best maps opens the same filters on mcwo.app. This row is independent of the player's own statistics.
 
 ### Navigation
 The Hunting Target or the Destination and the way there, a section between the Map and the Mobs that shows whenever

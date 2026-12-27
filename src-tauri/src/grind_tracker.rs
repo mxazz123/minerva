@@ -15,7 +15,7 @@ pub const SPEC: WindowSpec = WindowSpec {
     event: "grind-tracker-state",
     watcher: "on-top-grind-tracker",
     width: 280.0,
-    height: Heights { default: 140.0, min: 40.0, max: 600.0 },
+    height: Heights { default: 140.0, min: 40.0, max: 400.0 },
     sized: Minerva::set_grind_tracker_size,
     moved: Some(|x, y| Action::GrindTrackerMoved { x, y }),
     beneath: &[],
@@ -28,7 +28,10 @@ struct TrackerView<'a> {
     /// The window shows: otherwise the page draws nothing.
     shown: bool,
     tracking: &'a ExpTracking,
-    map_exp: &'a minerva_core::MapExpView,
+    map_name: Option<&'a str>,
+    party: bool,
+    job: Option<&'a str>,
+    level: Option<u32>,
     /// The Character playing, as the Status Bar names them, beside the EXP bar's reading.
     character: Option<&'a Character>,
     /// Some map has a Personal Best: the window bar's Personal Bests button shows.
@@ -47,10 +50,16 @@ struct TrackerView<'a> {
 /// figures.
 pub fn sync(window: &mut PanelWindow, state: &PanelState) {
     let placement = state.grind_tracker.placement;
+    let certain = !state.not_sure && !state.title_lost && state.candidates.as_ref().is_none_or(|c| c.chosen);
+    let character = state.character.as_ref();
+    let bar = state.status_bar.as_ref();
     let view = TrackerView {
         shown: placement.is_some(),
         tracking: &state.exp_tracking,
-        map_exp: &state.map_exp,
+        map_name: state.map.as_ref().filter(|_| certain).map(|m| m.map_name.as_str()),
+        party: state.party_play,
+        job: character.and_then(|c| c.job.as_deref()).or_else(|| bar?.job.as_deref()),
+        level: character.and_then(|c| c.level).or_else(|| bar?.level),
         character: state.character.as_ref(),
         personal_bests: state.grind_tracker.personal_bests,
         personal_bests_open: state.personal_bests.open,

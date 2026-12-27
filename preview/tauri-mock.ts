@@ -50,6 +50,8 @@ mockWindows(page);
 mockIPC((cmd, args) => {
   const given = (args ?? {}) as Record<string, unknown>;
   switch (cmd) {
+    case "community_rates":
+      return [{map: "The Tree That Grew III", players: 12, exp_hr: 58300}];
     case "cozy_status":
       return "Add your key to start. Old NiaDB prices are no longer updated.";
     case "set_cozy_key":

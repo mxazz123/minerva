@@ -15,4 +15,4 @@ export default view({
   bar: { exp: 263_620, percentHundredths: 7_204 },
   lostFromHundredths: 8_204,
   expSplit: { ownHundredths: 6_200, partyHundredths: 3_800 },
-});
+}, { party: true });

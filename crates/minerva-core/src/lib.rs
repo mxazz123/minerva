@@ -21,7 +21,6 @@ mod leaderboards;
 mod loader;
 mod map_data;
 mod map_index;
-mod map_exp;
 mod map_loot;
 mod map_mark;
 mod map_preview;
@@ -70,7 +69,6 @@ pub use hotkey_settings::{KeyPress, RebindProblem, SettingsNotice};
 pub use item_card::{
     Edge, ItemCard, ItemCardChoice, ItemCardView, MarketEdit, MarketLine, NameProblem, ShopPrice, ShownItemCard,
 };
-pub use map_exp::{MapExpView, MapRow, SavedMapExp};
 pub use map_loot::{MAP_LOOT_VERSION, MapLootAnswer, MapLootItem, MapLootUpload, MapLootVisit, SavedMapLoot, read_map_loot_answer};
 pub use market_prices::{MARKET_PRICES_VERSION, MarketImport, MarketPrice, SavedMarketLine, SavedMarketPrices};
 pub use maplestory_market::{
@@ -315,9 +313,9 @@ pub struct PanelState {
     pub exp_bar: Option<ExpBar>,
     /// EXP tracking: the Session's state, Time to Level, rates and deaths.
     pub exp_tracking: ExpTracking,
-    /// Only sent to the Grind Tracker, kept out of diagnostics and uploads.
+    /// Community comparison uses the same solo/party window as personal bests.
     #[serde(skip_serializing)]
-    pub map_exp: MapExpView,
+    pub party_play: bool,
     /// Where on screen to capture for the Status Bar (physical px): a strip of
     /// [`STATUS_BAR_STRIP`] rows across the bottom of the game's client area, while there is a
     /// game window and the overlay can show (see [`Layer`]); `None` otherwise.
@@ -2751,10 +2749,7 @@ impl Minerva {
             self.exp_bar = None;
         }
         self.state.exp_bar = self.exp_bar;
-        let certain = self.tracking_on() && !self.state.not_sure && !self.state.title_lost
-            && certain_map(&self.state).is_some();
-        let map = self.state.map.as_ref().filter(|_| certain);
-        self.session.sync_map_exp(map, self.wall_clock, &mut self.state.map_exp);
+        self.state.party_play = self.session.best_kind().is_party();
         // Off while the Grind Tracker is; the Session itself carries on.
         self.state.exp_tracking = if self.tracking_on() {
             let ceiling = self.state.data.solo_exp_ceiling();
@@ -2767,20 +2762,6 @@ impl Minerva {
         } else {
             ExpTracking::default()
         };
-    }
-
-    /// Restore local aggregate rows. A partial run never spans launches.
-    pub fn restore_map_exp(&mut self, saved: SavedMapExp) {
-        self.session.map_log.saved = saved;
-        self.session.map_log.revision += 1;
-    }
-
-    pub fn map_exp(&self) -> &SavedMapExp {
-        &self.session.map_log.saved
-    }
-
-    pub fn map_exp_revision(&self) -> u64 {
-        self.session.map_log.revision
     }
 
     /// Where on screen the EXP figures were last read, while the game's client area is the

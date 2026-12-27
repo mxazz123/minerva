@@ -351,6 +351,6 @@ These are the Rust crates compiled into the Windows app: the dependencies of `sr
 
 ## Maple Classic Exp Overlay
 
-The local map EXP log adapts the timing, grouping and best-map filters of
+The community median uses the class paths and best-map filters of
 [Maple Classic Exp Overlay](https://github.com/beanguri/Maple-Classic-Exp-Overlay)
 by beanguri. See the [MIT license](licenses/Maple-Classic-Exp-Overlay.txt).

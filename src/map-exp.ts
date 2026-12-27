@@ -1,68 +1,77 @@
 import { invoke } from "@tauri-apps/api/core";
 import { byId } from "./dom";
-import { rate, whole } from "./figures";
-import type { Character } from "./exp-tracking";
+import { whole } from "./figures";
 
-type Row = {
-  id: string;
-  map: string;
+export type MapContext = {
+  shown: boolean;
+  mapName: string | null;
   job: string | null;
   level: number | null;
   party: boolean;
-  day: number;
-  blocks: number;
-  exp: number;
-  runs: number;
 };
 
-export type MapExp = {
-  map: string | null;
-  party: boolean;
-  seconds: number;
-  exp: number;
-  perHour: number | null;
-  revision: number;
-  rows: Row[];
-};
-
-const clock = (s: number) => Math.floor(s / 60) + "m " + String(s % 60).padStart(2, "0") + "s";
-const panel = byId("map-exp");
-const history = byId("map-log");
+type Rate = { map: string; exp_hr: number; players: number };
+type Entry = { expires: number; rates?: Rate[] | null };
+const cache = new Map<string, Entry>();
+const row = byId("map-median");
+const rate = byId("median-rate");
 const best = byId("best-maps");
-let revision = -1;
+let current: MapContext | undefined;
+let refresh: number | undefined;
+let refreshAt = 0;
 
-function entry(row: Row) {
-  const line = document.createElement("li");
-  const name = document.createElement("strong");
-  const pace = document.createElement("b");
-  const detail = document.createElement("small");
-  name.textContent = row.map;
-  name.title = row.map;
-  pace.textContent = rate(row.exp * 12 / row.blocks) + "/h";
-  const date = new Date(row.day * 86_400_000).toISOString().slice(5, 10);
-  detail.textContent = [date, row.level && "Lv " + row.level, row.job, row.party ? "Party" : "Solo", row.blocks * 5 + "m"]
-    .filter(Boolean).join(" · ");
-  detail.title = whole(row.exp) + " EXP · " + row.runs + " complete 15 min runs · UTC date";
-  line.append(name, pace, detail);
-  return line;
+best.addEventListener("click", () => {
+  if (!current) return;
+  const { job, level, party } = current;
+  void invoke("open_best_maps", { job, level, party });
+});
+
+const mapKey = (s: string) => s.trim().replace(/\s+/g, " ").toLowerCase();
+
+function show(value: string, title: string) {
+  if (rate.textContent !== value) rate.textContent = value;
+  if (row.title !== title) row.title = title;
 }
 
-export function renderMapExp(data: MapExp | undefined, character: Character | null) {
-  panel.hidden = !data;
-  if (!data) return;
-  byId("map-pace").textContent = data.perHour === null ? "–" : rate(data.perHour) + " EXP/h";
-  byId("map-name").textContent = data.map ?? "Waiting for a confirmed map";
-  byId("map-run").textContent = !data.map ? "Keep the minimap title visible."
-    : [data.party ? "Party" : "Solo", clock(data.seconds), whole(data.exp) + " EXP"].join(" · ");
-  byId("map-progress").textContent = data.seconds
-    ? "Next log in " + clock(300 - data.seconds % 300) + " · " + Math.floor(data.seconds / 900) + " × 15m"
-    : "A 15s break restarts the timer.";
-  if (revision !== data.revision) {
-    history.replaceChildren(...data.rows.map(entry));
-    byId("map-empty").hidden = data.rows.length > 0;
-    revision = data.revision;
+// One request covers every map in this group. Rerender against the latest
+// view on completion so an old reply cannot replace another map's figure.
+async function load(entry: Entry, job: string, level: number, party: boolean) {
+  try {
+    entry.rates = await invoke<Rate[]>("community_rates", { job, level, party });
+  } catch {
+    entry.rates = null;
   }
-  best.onclick = () => invoke("open_best_maps", {
-    job: character?.job ?? null, level: character?.level ?? null, solo: !data.party,
-  });
+  entry.expires = Date.now() + (entry.rates ? 15 : 5) * 60_000;
+  if (current) renderMedian(current);
+}
+
+export function renderMedian(view: MapContext) {
+  current = view;
+  if (!view.shown) {
+    window.clearTimeout(refresh);
+    refreshAt = 0;
+    return;
+  }
+  const { mapName, job, level, party } = view;
+  best.title = "Find other maps on mcwo.app" + (job && level ? " · Lv " + level + " " + job : "");
+  if (!mapName || !job || !level) return show("–", "Waiting for the map, class and level");
+  const key = JSON.stringify([job, level, party]);
+  let entry = cache.get(key);
+  if (!entry || entry.expires <= Date.now()) {
+    entry = { expires: Infinity };
+    cache.set(key, entry);
+    void load(entry, job, level, party);
+  }
+  if (entry.rates === undefined) return show("…", "Checking mcwo.app");
+  if (entry.expires !== refreshAt) {
+    window.clearTimeout(refresh);
+    refreshAt = entry.expires;
+    refresh = window.setTimeout(() => current && renderMedian(current), Math.max(1, refreshAt - Date.now()));
+  }
+  if (entry.rates === null) return show("Offline", "Could not reach mcwo.app. Retrying in 5 minutes.");
+  const group = [mapName, "Lv " + level, job + " path", party ? "Party" : "Solo"].join(" · ");
+  const match = entry.rates.find(r => mapKey(r.map) === mapKey(mapName));
+  if (!match) return show("No data", group + " · No exact level data on mcwo.app");
+  show(whole(match.exp_hr) + " EXP/h", group + " · " + match.players +
+    (match.players === 1 ? " player" : " players") + " · Median from mcwo.app");
 }

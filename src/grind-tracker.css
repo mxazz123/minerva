@@ -574,28 +574,13 @@
   font-weight: 400;
 }
 
-.map-exp {
-  padding: 5px 9px;
-  border-radius: 4px;
-  border: 1px solid var(--inset-edge);
-  background: var(--body);
-  color: var(--ink);
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
+.map-median {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  font-size: 12px;
+  color: var(--ink-2);
+  white-space: nowrap;
 }
-.map-exp summary { cursor: pointer; font-weight: 700; }
-.map-exp summary b { float: right; }
-.map-exp p { margin: 3px 0; }
-#map-name { font-weight: 700; }
-#map-progress, #map-empty, #map-log small { font-size: 12px; }
-.map-heading { display: flex; align-items: center; justify-content: space-between; margin-top: 7px; }
-#map-log { max-height: 126px; overflow-y: auto; margin: 0; padding: 0; }
-#map-log li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 2px 6px;
-  border-top: 1px solid var(--inset-edge);
-  padding: 4px 0;
-}
-#map-log strong { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-#map-log small { grid-column: 1 / -1; }
+#median-rate { color: var(--ink); font-variant-numeric: tabular-nums; }
+#best-maps { margin-left: auto; font-size: 12px; padding-inline: 4px; }

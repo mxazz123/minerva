@@ -1,5 +1,5 @@
-import { renderMapExp, type MapExp } from "./map-exp";
 import "./errors";
+import { renderMedian, type MapContext } from "./map-exp";
 import { byId, setWindowOpacity, span } from "./dom";
 import type { Character, ExpRate, ExpTracking, Loot, PacePoint, PaceTrace } from "./exp-tracking";
 import { percent, rate, whole } from "./figures";
@@ -8,10 +8,8 @@ import { dragByHandles, followView, heightReporter, pressControls } from "./shel
 /** What the shell sends: the figures, the Character playing (none until the Status Bar names
  *  one), whether the window shows at all, whether some map has a Personal Best (the Personal
  *  Bests button shows), and whether the Personal Bests window is open (the button shows as on). */
-export type TrackerView = {
-  shown: boolean;
+export type TrackerView = MapContext & {
   tracking: ExpTracking;
-  mapExp?: MapExp;
   character: Character | null;
   personalBests: boolean;
   personalBestsOpen: boolean;
@@ -142,7 +140,7 @@ function render(view: TrackerView) {
   // Not showing, the window draws nothing (the shell lets clicks through it).
   document.body.classList.toggle("hidden", !view.shown);
   setWindowOpacity(view.windowOpacityPercent);
-  renderMapExp(view.mapExp, view.character);
+  renderMedian(view);
   // Hidden, not greyed, while no map has a best to show; pressed while their window is open.
   openBests.hidden = !personalBests;
   openBests.setAttribute("aria-pressed", String(personalBestsOpen));
@@ -389,7 +387,6 @@ function drawPace(trace: PaceTrace | null) {
 
 // The shell sizes the window to the content, as the overlay does the panel.
 const reportHeight = heightReporter(panelEl, "page_height");
-byId("map-exp").addEventListener("toggle", reportHeight);
 // The trace and the forecast are drawn to the window's width.
 window.addEventListener("resize", () => (shown ? render(shown) : reportHeight()));
 // The height depends on the font: measure again once it has loaded.

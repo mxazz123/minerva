@@ -49,6 +49,7 @@ export const solo: Tracking = {
 export const view = (tracking: Tracking, more: Partial<TrackerView> = {}) =>
   ({
     shown: true,
+    party: false, mapName: "The Tree That Grew III", level: 34, job: "Hunter",
     tracking,
     character: { name: "Owlbert", job: "Hunter", level: 34 },
     personalBests: true,
