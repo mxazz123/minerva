@@ -139,6 +139,15 @@ fn a_tooltip_over_the_item_inventory_window_is_read() {
 
 #[test]
 fn the_item_card_hotkey_reads_the_left_equipment_in_a_comparison() {
+    check_comparison(false);
+}
+
+#[test]
+fn the_item_card_hotkey_reads_a_gold_title_beside_a_white_equipped_title() {
+    check_comparison(true);
+}
+
+fn check_comparison(gold: bool) {
     let file = "dark-burgler@544,16--equipment-comparison.png";
     let sample = samples().into_iter().find(|sample| sample.file == file).expect(file);
     let items = item_world(Vec::new())
@@ -152,7 +161,16 @@ fn the_item_card_hotkey_reads_the_left_equipment_in_a_comparison() {
     minerva.set_item_card_size(Size { width: 280, height: 160 });
     minerva.tick(0);
 
-    let img = image::open(common::samples_in("item-tooltip").join(file)).expect(file).to_rgba8();
+    let mut img = image::open(common::samples_in("item-tooltip").join(file)).expect(file).to_rgba8();
+    if gold {
+        // Simulate an enhanced item on the left using the existing comparison fixture.
+        // The pointer is over the right panel, whose title remains white.
+        for (x, y, pixel) in img.enumerate_pixels_mut() {
+            if (45..240).contains(&x) && y >= 78 && pixel[0] > 145 {
+                pixel.0 = [255, 170, 0, 255];
+            }
+        }
+    }
     let frame = Frame { width: img.width(), height: img.height(), rgba: img.into_raw(), at_ms: 1_000 };
     assert_eq!(minerva.on_hotkey("ctrl+shift+s"), Some(Request::CaptureItemTooltip));
     let state = minerva.on_item_capture(ItemCapture { frame, origin: ScreenPoint { x: 0, y: 0 }, pointer: sample.pointer });

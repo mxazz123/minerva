@@ -7,9 +7,9 @@
 //!    name line wherever the game puts the tooltip (below the pointer, or moved up or
 //!    beside it near the window's edges). Start with the nearest title. When the game
 //!    displays an equipment comparison, the left title belongs to the hovered item.
-//! 2. The name is bold near-white ink (218,218,223) starting just right of the bullet,
+//! 2. The name is bold near-white or gold ink starting just right of the bullet,
 //!    taller than it, on the slate fill. The game world shows through the fill, dimmed
-//!    and tinted blue, so only bright, near-neutral pixels count as ink. The name ends
+//!    and tinted blue. Enhanced equipment can use a gold title (255,170,0). The name ends
 //!    at a gap wider than a space, or at the tooltip's light border, which runs on above
 //!    and below the line where no letter does. Over a light window (the Player Shop's
 //!    chat) the border isn't solid, its text showing through, and the window past it reads
@@ -203,11 +203,13 @@ fn fill(p: [u8; 3]) -> bool {
     luma(p) < 130.0 && b >= r
 }
 
-/// Name ink, 0.0 (the fill, or the world dimmed behind it) ..= 1.0 (the near-white
-/// letters, luma ~218). Only near-neutral pixels count: the fill and the edges of
-/// letters on it are blue.
+/// Name ink, 0.0 (the fill or the world behind it) ..= 1.0 (solid letters).
+/// Gold enhancement titles blend towards the blue slate on antialiased edges.
 fn ink(p: [u8; 3]) -> f32 {
     let [r, g, b] = p.map(i32::from);
+    if r > 140 && (25..=105).contains(&(r - g)) && g - b >= 50 && b < 100 {
+        return ((r - b - 75) as f32 / 180.0).clamp(0.0, 1.0);
+    }
     if b - r > INK_MAX_TINT || (g - r).abs() > INK_MAX_TINT {
         return 0.0;
     }
