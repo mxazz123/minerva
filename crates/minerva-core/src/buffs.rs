@@ -2,7 +2,7 @@
 //! counter and the map behind an empty slot must never start a countdown.
 use crate::Frame;
 
-const REMIND_AT_SECONDS: u8 = 30;
+const REMIND_AT_SECONDS: u8 = 25;
 
 // Row-major 7 by 10 occupancy of the yellow strokes, sampled from 10..19.
 // Single digits and the tens column sit on slightly different pixel boundaries.
@@ -365,18 +365,18 @@ mod tests {
     }
 
     #[test]
-    fn starts_at_thirty_after_two_reads_and_cancels_on_refresh() {
+    fn starts_at_twenty_five_after_two_reads_and_cancels_on_refresh() {
         let mut reader = BuffReader::default();
-        for (time, n) in [(0, 31), (250, 31), (500, 30)] {
+        for (time, n) in [(0, 26), (250, 26), (500, 25)] {
             assert!(reader.read(&frame(time, &[(60, n)]), 64).is_empty());
         }
-        for n in (5..=30).rev() {
-            let time = 750 + u64::from(30 - n) * 500;
+        for n in (5..=25).rev() {
+            let time = 750 + u64::from(25 - n) * 500;
             let alerts = reader.read(&frame(time, &[(60, n)]), 64);
             assert_eq!(alerts.len(), 1, "at {n} seconds");
             assert_eq!(alerts[0].seconds, Some(n));
         }
-        assert!(reader.read(&frame(13500, &[(60, 31)]), 64).is_empty());
+        assert!(reader.read(&frame(11000, &[(60, 26)]), 64).is_empty());
     }
 
     #[test]
