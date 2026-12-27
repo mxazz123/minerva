@@ -5,6 +5,7 @@
 //! live here.
 
 mod bests_window;
+pub mod buffs;
 pub mod bug_report;
 mod deal_finder;
 mod discord_link;

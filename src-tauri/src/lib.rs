@@ -12,6 +12,7 @@ pub mod capture;
 pub mod gamewin;
 mod bests;
 mod bests_window;
+mod buffs;
 mod bug_reports;
 mod deal_badges;
 mod errors;
@@ -371,6 +372,7 @@ pub fn run() {
                 error!("{e}");
             }
             let panels = Panels::new(app.handle(), &commands);
+            let buffs = buffs::Reminders::start(app.handle(), &commands)?;
             settings_window::watch_focus(app.handle(), commands.clone());
             // The page earlier versions wrote for the browser, which the Personal Bests
             // window replaces.
@@ -403,6 +405,7 @@ pub fn run() {
                 overlay: overlay_window,
                 setup: setup_windows,
                 panels,
+                buffs,
                 hotkeys,
                 tray,
             };
@@ -470,6 +473,7 @@ struct Windows {
     overlay: OverlayWindow,
     setup: SetupWindows,
     panels: Panels,
+    buffs: buffs::Reminders,
     /// Not a window, but registered and released as the foreground changes.
     hotkeys: hotkeys::GlobalHotkeys,
     /// Not a window either: the owl in the tray, which shows a newer version.
@@ -827,6 +831,7 @@ fn core_loop(
         overlay: mut window,
         setup: mut setup_windows,
         mut panels,
+        mut buffs,
         mut hotkeys,
         mut tray,
     } = windows;
@@ -1078,7 +1083,12 @@ fn core_loop(
             }
             // The hotkeys are live, and our windows show, only while the game or one of our
             // windows is in front.
-            minerva.on_foreground(gamewin::foreground(game.map(|g| g.handle)));
+            let foreground = gamewin::foreground(game.map(|g| g.handle));
+            minerva.on_foreground(foreground);
+            buffs.follow(
+                game.filter(|_| foreground == minerva_core::Foreground::Game),
+                minerva.panel_state().status_bar.as_ref().map(|b| b.area.height),
+            );
         }
         // After every wake-up too: the hotkeys are released as soon as the player starts
         // rebinding one (a registered combination would never reach the Settings window), and the

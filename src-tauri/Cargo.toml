@@ -17,6 +17,7 @@ crate-type = ["rlib"]
 tauri-build = { version = "2.7", features = [] }
 
 [dependencies]
+base64 = "0.22"
 minerva-core = { path = "../crates/minerva-core" }
 tauri = { version = "2.12", features = ["tray-icon"] }
 # RegisterHotKey on Windows: no keyboard hook, no input sent anywhere (ADR 0001).
@@ -40,8 +41,6 @@ getrandom = "0.3"
 [dev-dependencies]
 tempfile = "3"
 image = { workspace = true, features = ["png"] }
-# Reads the trusted comment of an updater `.sig` (`probe update-manifest`): only the probe.
-base64 = "0.22"
 
 # The probe, its modes in a folder of their own; its `update-manifest` tests run with the
 # app's (`cargo test -p minerva`).

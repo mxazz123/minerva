@@ -23,6 +23,7 @@ export default defineConfig(() => ({
         "owl-bubble.html",
         "item-card.html",
         "deal-badges.html",
+        "buff-alerts.html",
         "setup.html",
       ],
     },

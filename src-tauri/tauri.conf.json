@@ -125,6 +125,22 @@
         "contentProtected": false
       },
       {
+        "label": "buff-alerts",
+        "title": "Buff Alerts",
+        "url": "buff-alerts.html",
+        "width": 48,
+        "height": 48,
+        "transparent": true,
+        "decorations": false,
+        "shadow": false,
+        "alwaysOnTop": false,
+        "skipTaskbar": true,
+        "resizable": false,
+        "focus": false,
+        "focusable": false,
+        "contentProtected": false
+      },
+      {
         "label": "setup",
         "title": "Minerva Setup",
         "url": "setup.html",
