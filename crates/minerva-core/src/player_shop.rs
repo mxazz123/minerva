@@ -20,8 +20,8 @@
 //!    An empty slot is a band with no text: one the game's tooltip covers part of has its
 //!    edge on every scanline, which isn't text, as a listing's name starts at the band's
 //!    left, [`NAME_LEFT_MAX`] px in at most. The listing the player selected is orange
-//!    (251,167,46) from 7 px into its band, its text black as on the others, and is read
-//!    as they are.
+//!    from a few px into its band. Captures use two shades of orange, each with its own
+//!    rule colour. The text is black as on the other listings.
 //! 4. A slot where a listing was read before, at the same spot, that now has none and holds
 //!    pixels the shop never draws, is covered (by the pointer, or the game's tooltip by it):
 //!    it is reported as such, so what it read before can stand, marked as covered.
@@ -244,14 +244,18 @@ const BAND_RGB: [f32; 3] = [202.0, 213.0, 223.0];
 /// The selected listing's colour, as screenshots show it, and how far into the band it
 /// starts (its edge is a blend with what is around it).
 const SELECTED_RGB: [f32; 3] = [251.0, 167.0, 46.0];
+// The live game's selected band is darker relative to its unselected blue bands.
+const LIVE_SELECTED_RGB: [f32; 3] = [227.0, 151.0, 40.0];
 const SELECTED_TOL: f32 = 10.0;
 const SELECTED_INSET: u32 = 8;
+const LIVE_SELECTED_INSET: u32 = 6;
 /// Its text's anti-aliasing strays further from the orange-to-black line than the blue's.
 const SELECTED_FOREIGN: f32 = 28.0;
 /// The light rule between a listing's name and price, as screenshots show it, which a
 /// descender may reach: on the band, and on the selected listing.
 const RULE_RGB: [f32; 3] = [222.0, 223.0, 223.0];
 const SELECTED_RULE_RGB: [f32; 3] = [255.0, 195.0, 96.0];
+const LIVE_SELECTED_RULE_RGB: [f32; 3] = [242.0, 187.0, 104.0];
 /// A pixel of the rule, or of a descender's ink blended into it, lies this close to the
 /// rule-to-black line, and is no brighter than the rule (the pointer's white is).
 const RULE_TOL: f32 = 16.0;
@@ -473,14 +477,18 @@ impl<'a> View<'a> {
 enum Band {
     Listing,
     Selected,
+    LiveSelected,
 }
 
 impl Band {
+    const ALL: [Self; 3] = [Self::Listing, Self::Selected, Self::LiveSelected];
+
     /// Its colour at the list's brightness.
     fn rgb(self, brightness: f32) -> [f32; 3] {
         match self {
             Band::Listing => BAND_RGB,
             Band::Selected => SELECTED_RGB,
+            Band::LiveSelected => LIVE_SELECTED_RGB,
         }
         .map(|c| c * brightness)
     }
@@ -489,7 +497,7 @@ impl Band {
     fn foreign(self) -> f32 {
         match self {
             Band::Listing => FOREIGN,
-            Band::Selected => SELECTED_FOREIGN,
+            Band::Selected | Band::LiveSelected => SELECTED_FOREIGN,
         }
     }
 
@@ -504,6 +512,7 @@ impl Band {
         match self {
             Band::Listing => RULE_RGB,
             Band::Selected => SELECTED_RULE_RGB,
+            Band::LiveSelected => LIVE_SELECTED_RULE_RGB,
         }
         .map(|c| c * brightness)
     }
@@ -530,6 +539,7 @@ impl Band {
         let inset = match self {
             Band::Listing => EDGE,
             Band::Selected => SELECTED_INSET,
+            Band::LiveSelected => LIVE_SELECTED_INSET,
         };
         (list.x0 + inset, (list.x0 + BAND_W - EDGE).min(width))
     }
@@ -540,8 +550,9 @@ fn band_of(p: [u8; 3], brightness: f32) -> Option<Band> {
     if band_brightness(p).is_some() {
         return Some(Band::Listing);
     }
-    let orange = SELECTED_RGB.map(|c| c * brightness);
-    (0..3).all(|i| (p[i] as f32 - orange[i]).abs() <= SELECTED_TOL).then_some(Band::Selected)
+    [Band::Selected, Band::LiveSelected].into_iter().find(|band| {
+        p.iter().zip(band.rgb(brightness)).all(|(&pixel, expected)| (f32::from(pixel) - expected).abs() <= SELECTED_TOL)
+    })
 }
 
 /// The band's brightness next to the screenshots' colour, if `p` is its colour.
@@ -680,17 +691,15 @@ fn listings(img: &RgbImage, list: &List) -> Vec<Listing> {
     let (y0, y1) = (list.y0.saturating_sub(reach), (list.y1 + reach).min(h));
     // The band a scanline is text on: inked, and mostly band of one colour.
     let text_row = |y: u32| {
-        let (mut listing, mut selected) = (0, 0);
+        let mut counts = [0; Band::ALL.len()];
         for x in x0..x1 {
-            match band_of(img.get_pixel(x, y).0, list.brightness) {
-                Some(Band::Listing) => listing += 1,
-                Some(Band::Selected) => selected += 1,
-                None => {}
+            if let Some(band) = band_of(img.get_pixel(x, y).0, list.brightness) {
+                counts[band as usize] += 1;
             }
         }
-        let band = if listing >= selected { Band::Listing } else { Band::Selected };
+        let (band, count) = Band::ALL.into_iter().zip(counts).max_by_key(|&(band, count)| (count, band == Band::Listing))?;
         let (bx0, bx1) = band.columns(list, w);
-        if listing.max(selected) as f32 <= TEXT_ROW_BAND * (bx1 - bx0) as f32 {
+        if count as f32 <= TEXT_ROW_BAND * (bx1 - bx0) as f32 {
             return None;
         }
         let rgb = band.rgb(list.brightness);
@@ -862,10 +871,11 @@ fn parse_price(read: &str) -> Option<ListedPrice> {
 
 /// Whether a price line read as `read` is as wide as its ink, `line`: ocrs may drop a digit
 /// from a line it otherwise reads whole ("1 for 250,000 mesos" as "1 for 50,000 mesos", #134),
-/// which still has the game's shape. The game's digits are all as wide.
+/// which still has the game's shape. The game's digits are all as wide. A thousands comma
+/// can read as a period, especially against the orange band, but has the same ink width.
 fn fits(read: &str, line: &TextLine) -> bool {
     let count = |c: fn(&char) -> bool| read.chars().filter(c).count() as f32;
-    let width = PRICE_W + PRICE_DIGIT_W * count(char::is_ascii_digit) + PRICE_COMMA_W * count(|&c| c == ',');
+    let width = PRICE_W + PRICE_DIGIT_W * count(char::is_ascii_digit) + PRICE_COMMA_W * count(|&c| matches!(c, ',' | '.'));
     (width - (line.x1 - line.x0) as f32).abs() <= PRICE_DIGIT_W / 2.0
 }
 
@@ -873,9 +883,10 @@ fn digits(text: &str) -> Option<u64> {
     (!text.is_empty() && text.bytes().all(|b| b.is_ascii_digit()) && !text.starts_with('0')).then(|| text.parse().ok())?
 }
 
-/// A number with commas where the game puts them: 1 to 3 digits, then groups of 3.
+/// A number with thousands separators where the game puts its commas: 1 to 3 digits, then
+/// groups of 3. The recogniser sometimes reads a comma as a period.
 fn grouped(text: &str) -> Option<u64> {
-    let mut groups = text.split(',');
+    let mut groups = text.split([',', '.']);
     let first = groups.next()?;
     if first.is_empty() || first.len() > 3 {
         return None;
@@ -922,8 +933,9 @@ mod tests {
     fn prices_read_only_in_the_games_shape() {
         assert_eq!(parse_price("1 for 999 mesos"), Some(ListedPrice { quantity: 1, mesos: 999 }));
         assert_eq!(parse_price("10 for 12,999 mesos"), Some(ListedPrice { quantity: 10, mesos: 12_999 }));
+        assert_eq!(parse_price("1 for 6.000 mesos"), Some(ListedPrice { quantity: 1, mesos: 6_000 }));
         assert_eq!(parse_price("1 for 1,234,567 mesos"), Some(ListedPrice { quantity: 1, mesos: 1_234_567 }));
-        for wrong in ["1 for 12999 mesos", "1 for 1,29 mesos", "1 for 12,9999 mesos", "1for 999 mesos", "0 for 9 mesos", "1 for 999", "1 tor 999 mesos"] {
+        for wrong in ["1 for 12999 mesos", "1 for 1,29 mesos", "1 for 12,9999 mesos", "1 for 6.00 mesos", "1 for 6.000.1 mesos", "1for 999 mesos", "0 for 9 mesos", "1 for 999", "1 tor 999 mesos"] {
             assert_eq!(parse_price(wrong), None, "{wrong}");
         }
     }

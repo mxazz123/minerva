@@ -266,5 +266,5 @@ fn with_numeral(line: Option<&TextLine>, numeral: Numeral) -> String {
         .filter(|c| (c.rect.left() + c.rect.right()) < 2 * numeral.x as i32)
         .map(|c| c.char)
         .collect();
-    format!("{} {}", before.trim(), "I".repeat(numeral.strokes)).trim().to_string()
+    format!("{} {}{}", before.trim(), if numeral.leading_v { "V" } else { "" }, "I".repeat(numeral.strokes)).trim().to_string()
 }

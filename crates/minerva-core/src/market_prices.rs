@@ -178,8 +178,16 @@ impl MarketPrices {
     }
 
     /// The Market Lines, in the order the card lists them.
-    pub fn lines(&self) -> &[SavedMarketLine] {
-        &self.saved.lines
+    pub fn lines(&self) -> impl Iterator<Item = &SavedMarketLine> {
+        // Keep the legacy lines on disk, but retire them per world only after a
+        // successful import. A partial first refresh must not switch worlds.
+        self.saved.lines.iter().filter(|line| self.replacement(&line.id).is_none())
+    }
+
+    fn replacement(&self, id: &str) -> Option<&SavedMarketLine> {
+        let (world, _) = id.strip_prefix("niadb:")?.split_once(':')?;
+        let replacement = self.line(&format!("cozy:{world}:usual-price"))?;
+        (!replacement.prices.is_empty()).then_some(replacement)
     }
 
     pub fn line(&self, line: &str) -> Option<&SavedMarketLine> {
@@ -193,10 +201,10 @@ impl MarketPrices {
     pub fn deal_line(&self, from_market: bool) -> Option<DealLine<'_>> {
         let chosen = self.saved.deal_line.as_deref();
         if let Some(line) = chosen.and_then(|id| self.line(id)) {
-            return Some(DealLine::Line(line));
+            return Some(DealLine::Line(self.replacement(&line.id).unwrap_or(line)));
         }
         let source = chosen.and_then(SourceLine::with_id).unwrap_or(SourceLine::GoingRate);
-        if from_market { Some(DealLine::Source(source)) } else { self.saved.lines.first().map(DealLine::Line) }
+        if from_market { Some(DealLine::Source(source)) } else { self.lines().next().map(DealLine::Line) }
     }
 
     /// The player chose `line` as the Deal Line: a line's ID, or one of maplestory.market's

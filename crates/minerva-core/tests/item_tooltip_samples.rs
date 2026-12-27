@@ -11,7 +11,7 @@
 mod common;
 
 use common::FakeSource;
-use common::items::{ItemWorld, etc, item_world};
+use common::items::{ItemWorld, equip, etc, item_world};
 use minerva_core::{
     Minerva, Frame, ItemCapture, ItemCardView, ItemLookup, PanelState, Request, ScreenPoint,
     Settings, Size,
@@ -135,6 +135,28 @@ fn a_tooltip_over_the_item_inventory_window_is_read() {
         assert_eq!(shown(&state), Ok(sample.item.clone().unwrap()), "{file}");
         minerva.close_item_card();
     }
+}
+
+#[test]
+fn the_item_card_hotkey_reads_the_left_equipment_in_a_comparison() {
+    let file = "dark-burgler@544,16--equipment-comparison.png";
+    let sample = samples().into_iter().find(|sample| sample.file == file).expect(file);
+    let items = item_world(Vec::new())
+        .with(equip(1_002_137, "Dark Burgler", "Hat"))
+        .with(equip(1_002_156, "Dark Pilfer", "Hat"));
+    let mut minerva = Minerva::new(FakeSource::osms_offline().with_items(items));
+    let mut settings = Settings::default();
+    settings.hotkeys.item_card = "ctrl+shift+s".into();
+    minerva.restore(settings);
+    minerva.on_game_window(Some(common::window_at_origin(2560, 1600)));
+    minerva.set_item_card_size(Size { width: 280, height: 160 });
+    minerva.tick(0);
+
+    let img = image::open(common::samples_in("item-tooltip").join(file)).expect(file).to_rgba8();
+    let frame = Frame { width: img.width(), height: img.height(), rgba: img.into_raw(), at_ms: 1_000 };
+    assert_eq!(minerva.on_hotkey("ctrl+shift+s"), Some(Request::CaptureItemTooltip));
+    let state = minerva.on_item_capture(ItemCapture { frame, origin: ScreenPoint { x: 0, y: 0 }, pointer: sample.pointer });
+    assert_eq!(shown(state), Ok("dark-burgler".into()));
 }
 
 /// The name ends at the tooltip's edge, not past it: where the tooltip lies over the Player

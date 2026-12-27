@@ -151,7 +151,7 @@ type PanelState = {
   grindTracker: { on: boolean; open: boolean };
   search: SearchState;
   /** Mirror of `minerva_core::DealFinderView`. */
-  dealFinder: { on: boolean; dealLine: string | null; fromMarket: boolean; fromNiaDb?: boolean; marginPercent: number; shopFound: boolean };
+  dealFinder: { on: boolean; dealLine: string | null; fromMarket: boolean; fromNiaDb?: boolean; fromCozy?: boolean; marginPercent: number; shopFound: boolean };
 };
 
 const panelEl = byId("panel");
@@ -226,6 +226,8 @@ const dealState = byId("deal-state");
 const dealDetail = byId("deal-detail");
 const dealNiaCredit = byId("deal-nia-credit");
 dealNiaCredit.addEventListener("click", () => invoke("open_nia_market"));
+const dealCozyCredit = byId("deal-cozy-credit");
+dealCozyCredit.addEventListener("click", () => invoke("open_cozy"));
 const iconArt = byId("icon-art") as HTMLImageElement;
 const resultsHeader = resultsHead();
 resultsTable.append(resultsHeader);
@@ -1011,6 +1013,7 @@ function renderDealFinder(panel: PanelState) {
   const line = compared ? `Comparing with ${compared}` : "No Market Line to compare with";
   dealDetail.textContent = deal.marginPercent > 0 ? `${line}, ${deal.marginPercent}% below` : line;
   dealNiaCredit.hidden = !deal.fromNiaDb;
+  dealCozyCredit.hidden = !deal.fromCozy;
   const key = panel.hotkeys.dealFinder;
   const off = byId("deal-off");
   off.title = key && hotkeyAvailable(key, panel.unavailableHotkeys) ? `Turn off (${keyLabel(key)})` : "Turn off";
@@ -1077,7 +1080,7 @@ function render(panel: PanelState) {
     map.textContent = current.mapName;
     marked = showMark(titleMark, panel.mapMarks, current.mark);
   } else {
-    map.textContent = "Reading the minimap title…";
+    map.textContent = notSure ? "Could not match this map" : "Reading the minimap title…";
     recovery.textContent = recognition.status === "starting"
       ? LOADING_MAP_LIST
       : "Keep the minimap showing, open or collapsed: Minerva finds its title wherever it is.";

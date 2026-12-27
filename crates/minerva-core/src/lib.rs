@@ -21,6 +21,7 @@ mod leaderboards;
 mod loader;
 mod map_data;
 mod map_index;
+mod map_exp;
 mod map_loot;
 mod map_mark;
 mod map_preview;
@@ -69,6 +70,7 @@ pub use hotkey_settings::{KeyPress, RebindProblem, SettingsNotice};
 pub use item_card::{
     Edge, ItemCard, ItemCardChoice, ItemCardView, MarketEdit, MarketLine, NameProblem, ShopPrice, ShownItemCard,
 };
+pub use map_exp::{MapExpView, MapRow, SavedMapExp};
 pub use map_loot::{MAP_LOOT_VERSION, MapLootAnswer, MapLootItem, MapLootUpload, MapLootVisit, SavedMapLoot, read_map_loot_answer};
 pub use market_prices::{MARKET_PRICES_VERSION, MarketImport, MarketPrice, SavedMarketLine, SavedMarketPrices};
 pub use maplestory_market::{
@@ -313,6 +315,9 @@ pub struct PanelState {
     pub exp_bar: Option<ExpBar>,
     /// EXP tracking: the Session's state, Time to Level, rates and deaths.
     pub exp_tracking: ExpTracking,
+    /// Only sent to the Grind Tracker, kept out of diagnostics and uploads.
+    #[serde(skip_serializing)]
+    pub map_exp: MapExpView,
     /// Where on screen to capture for the Status Bar (physical px): a strip of
     /// [`STATUS_BAR_STRIP`] rows across the bottom of the game's client area, while there is a
     /// game window and the overlay can show (see [`Layer`]); `None` otherwise.
@@ -1148,7 +1153,7 @@ impl Minerva {
                 }
             }
             Action::EditCardMarket => {
-                if let Some(first) = self.market_prices.lines().first() {
+                if let Some(first) = self.market_prices.lines().next() {
                     self.item_cards.edit(Editing::Price { line: first.id.clone(), not_a_price: None });
                 }
             }
@@ -1362,7 +1367,7 @@ impl Minerva {
     /// owl has nothing more to say of the last press. Nothing changes for a badge not
     /// showing, or one about no item ("?").
     fn open_deal_item(&mut self, row: u32) {
-        let Some(DealBadges { placement, badges }) = &self.state.deal_badges else { return };
+        let Some(DealBadges { placement, badges, .. }) = &self.state.deal_badges else { return };
         let (Some(badge), Some(ids), Some(shop)) =
             (badges.iter().find(|badge| badge.row == row), self.deal_finder.row_items(row), self.deal_finder.shop_window())
         else {
@@ -1717,6 +1722,15 @@ impl Minerva {
         self.take_item_tooltip_reading(reading)
     }
 
+    /// The items identified in the Player Shop slot at `point`, even while its badge is hidden.
+    fn player_shop_ids_at(&self, point: ScreenPoint) -> Option<Vec<u32>> {
+        let shop = self.deal_finder.shop()?;
+        let row = shop.rows.iter().position(|row| {
+            ScreenRect { x: shop.area.x, width: shop.area.width, ..row.area }.holds(point)
+        })?;
+        self.deal_finder.row_items(row as u32)
+    }
+
     fn take_item_tooltip_reading(&mut self, reading: Option<ItemTooltipReading>) -> &PanelState {
         // Our windows show in the capture: one over the name would be read instead.
         let ours: Vec<(OurWindow, ScreenRect)> = [
@@ -1731,10 +1745,19 @@ impl Minerva {
         .collect();
         if std::mem::take(&mut self.card_capturing) {
             let at_ms = reading.as_ref().map_or(0, |r| r.at_ms);
+            let hovered = reading.as_ref().map(|r| (r.pointer, r.tooltip.name_area()));
             match self.item_cards.read(reading, &ours, self.items.items()) {
                 Pressed::Shown => self.item_lookups.clear(),
-                Pressed::Closed => {}
-                Pressed::Say(outcome) => self.item_lookups.say(outcome, at_ms),
+                outcome => {
+                    if let Some((pointer, area)) = hovered
+                        && let Some(ids) = self.player_shop_ids_at(pointer)
+                    {
+                        self.item_cards.show_from_hotkey(pointer, area, ids);
+                        self.item_lookups.clear();
+                    } else if let Pressed::Say(outcome) = outcome {
+                        self.item_lookups.say(outcome, at_ms);
+                    }
+                }
             }
             return self.sync_panel();
         }
@@ -2593,7 +2616,7 @@ impl Minerva {
                         .into_iter()
                         .flatten()
                         .collect();
-                self.item_cards.placement(game, &self.panel.avoid, self.state.panel_showing(), &others)
+                self.item_cards.placement(game, &self.panel.avoid, self.state.panel_showing(), &others, self.deal_finder.shop_window())
             }
             _ => None,
         };
@@ -2644,15 +2667,21 @@ impl Minerva {
         let sources = [SourceLine::GoingRate, SourceLine::Cheapest].into_iter().filter(|_| from_market);
         let choices = sources
             .map(|source| (source.id(), source.name()))
-            .chain(self.market_prices.lines().iter().map(|line| (line.id.as_str(), line.name.as_str())))
+            .chain(self.market_prices.lines().map(|line| (line.id.as_str(), line.name.as_str())))
             .map(|(id, name)| DealLineChoice { id: id.to_string(), name: name.to_string(), chosen: deal_line.is_some_and(|line| line.id() == id) })
             .collect();
-        self.state.deal_badges = placement.map(|placement| DealBadges { placement, badges });
+        self.state.deal_badges = placement.zip(self.deal_finder.shop()).map(|(placement, shop)| {
+            let shop_slots = shop.rows.iter().map(|row| ScreenRect {
+                x: shop.area.x, width: shop.area.width, ..row.area
+            }).collect();
+            DealBadges { placement, shop_slots, badges }
+        });
         self.state.deal_finder = DealFinderView {
             on: self.deal_finder.on,
             deal_line: deal_line.map(|line| line.name().to_string()),
             from_market: matches!(deal_line, Some(DealLine::Source(_))),
             from_nia_db: deal_line.is_some_and(|line| line.id().starts_with("niadb:")),
+            from_cozy: deal_line.is_some_and(|line| line.id().starts_with("cozy:")),
             choices,
             market_prices: from_market,
             margin_percent: self.settings.deal_margin_percent,
@@ -2722,6 +2751,10 @@ impl Minerva {
             self.exp_bar = None;
         }
         self.state.exp_bar = self.exp_bar;
+        let certain = self.tracking_on() && !self.state.not_sure && !self.state.title_lost
+            && certain_map(&self.state).is_some();
+        let map = self.state.map.as_ref().filter(|_| certain);
+        self.session.sync_map_exp(map, self.wall_clock, &mut self.state.map_exp);
         // Off while the Grind Tracker is; the Session itself carries on.
         self.state.exp_tracking = if self.tracking_on() {
             let ceiling = self.state.data.solo_exp_ceiling();
@@ -2734,6 +2767,20 @@ impl Minerva {
         } else {
             ExpTracking::default()
         };
+    }
+
+    /// Restore local aggregate rows. A partial run never spans launches.
+    pub fn restore_map_exp(&mut self, saved: SavedMapExp) {
+        self.session.map_log.saved = saved;
+        self.session.map_log.revision += 1;
+    }
+
+    pub fn map_exp(&self) -> &SavedMapExp {
+        &self.session.map_log.saved
+    }
+
+    pub fn map_exp_revision(&self) -> u64 {
+        self.session.map_log.revision
     }
 
     /// Where on screen the EXP figures were last read, while the game's client area is the

@@ -6,7 +6,7 @@
 //! ([`crate::panel_window`]); this says what its page renders.
 
 use crate::panel_window::{Heights, PanelWindow, Shows, WindowSpec};
-use minerva_core::{DealBadge, Minerva, PanelState};
+use minerva_core::{DealBadge, Minerva, PanelState, ScreenRect};
 use serde::Serialize;
 
 pub const DEAL_BADGES: &str = "deal-badges";
@@ -32,6 +32,8 @@ struct BadgesView<'a> {
     /// The badges, each level with its listing (physical px from the window's top);
     /// empty while the window draws nothing.
     badges: &'a [DealBadge],
+    /// The actual listing rectangles, even if a badge had to move around another window.
+    shop_slots: &'a [ScreenRect],
     /// The Deal Line's name, for each badge's words.
     deal_line: Option<&'a str>,
     /// The Deal Line is one of maplestory.market's figures, which the player can't set a price on.
@@ -44,6 +46,7 @@ pub fn sync(window: &mut PanelWindow, state: &PanelState) {
     let shown = state.deal_badges.as_ref();
     let view = BadgesView {
         badges: shown.map_or(&[], |shown| &shown.badges),
+        shop_slots: shown.map_or(&[], |shown| &shown.shop_slots),
         deal_line: state.deal_finder.deal_line.as_deref(),
         from_market: state.deal_finder.from_market,
     };

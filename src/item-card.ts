@@ -128,7 +128,7 @@ function iconButton(path: string, label: string, onClick: () => void): HTMLButto
 }
 
 const openMarket = () => invoke("item_card_open_market");
-const openMeowdb = () => invoke("item_card_open_meowdb");
+const openCozy = (card: ItemCard) => invoke("open_cozy", { item: card.id });
 
 /** A field in the market section, open: what is there selected, Enter to keep what is
  * typed, Esc to leave everything as it was. Leaving it keeps what is typed, unless `onLeave`
@@ -339,8 +339,8 @@ function marketSection(card: ItemCard): HTMLElement {
   const add = iconButton("M8 3.5v9M3.5 8h9", "Add a market line to every card", () =>
     invoke("act", { action: "addCardMarketLine" }),
   );
-  const site = card.marketRows ? "maplestory.market" : "MeowDB";
-  const openItem = card.marketRows ? openMarket : openMeowdb;
+  const site = card.marketRows ? "maplestory.market" : "Cozy Markets";
+  const openItem = card.marketRows ? openMarket : () => openCozy(card);
   const lookup = iconButton("M9 3h4v4M13 3L7.5 8.5M11.5 9.5V13h-8.5V4.5H6.5", `Look it up on ${site}`, openItem);
   head.append(span("label", "Market"), add, lookup);
   section.append(head);
@@ -360,10 +360,17 @@ function marketSection(card: ItemCard): HTMLElement {
   }
   if (edit?.field === "name" && edit.line === null) section.append(...nameField(null, edit.problem));
   // One link, the site's name in it blue: the credit for its prices while they show.
-  const foot = link(card.marketRows ? "Prices from " : "Look it up on ", `Open the item's page on ${site}`, openItem);
+  const hasCozy = card.market.some(({ id }) => id.startsWith("cozy:"));
+  const foot = link(card.marketRows || hasCozy ? "Prices from " : "Look it up on ", `Open the item's page on ${site}`, openItem);
   foot.classList.add("item-card-market-foot");
   foot.append(span("site", site));
   section.append(foot);
+  if (card.marketRows && hasCozy) {
+    const cozy = link("Prices from ", "Open the item on Cozy Markets", () => openCozy(card));
+    cozy.classList.add("item-card-market-foot");
+    cozy.append(span("site", "Cozy Markets"));
+    section.append(cozy);
+  }
   if (hasNiaPrices) {
     const nia = link("Prices from ", "Open the NiaDB Free Market", () => invoke("open_nia_market"));
     nia.classList.add("item-card-market-foot");
@@ -408,7 +415,7 @@ function creditFooter(text: string) {
 function renderCard(card: ItemCard) {
   title.replaceChildren(
     itemIcon(card.icon),
-    link(card.name, `Open ${card.name} on MeowDB`, openMeowdb),
+    link(card.name, `Open ${card.name} on Cozy Markets`, () => openCozy(card)),
   );
   const prices = document.createElement("dl");
   prices.className = "item-card-prices";

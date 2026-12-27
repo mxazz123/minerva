@@ -36,6 +36,8 @@ chrome --headless=new --hide-scrollbars --allow-file-access-from-files --window-
 
 ## Retake
 
+- Local Cozy build: retake `item-card.png` with the Cozy Markets usual price and credit visible.
+
 When a change alters something a shot shows, the PR that makes it lists the shot here, with what changed. At release, the smoke test retakes every shot listed (`docs/releasing.md`) and empties the list.
 
 - `grind-tracker.png`: the Grind Tracker has a Loot section under its Pace Trace and deaths line. The line for the map's solo EXP/h share, with its ? help icon, is gone from the Grind Tracker, so retake it without that line. In a party Session, the Best row carries a small party mark while it races the Party Best. The Loot section is closed, its header showing the Session's totals ("Loot 1,593+ mesos 28+ items"); it replaces the Meso row and the Pickups header. Retake it from a party Session with some mesos and items picked up, with all showing, and add the Loot section to the table's row and the home page's alt text. `game-window.png` shows the Grind Tracker too: retake it with the Loot section there (see below).

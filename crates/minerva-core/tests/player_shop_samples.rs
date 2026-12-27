@@ -34,8 +34,8 @@ use common::FakeSource;
 use common::items::{ItemWorld, etc, item_world, scroll};
 use minerva_core::bug_report::{self, Event};
 use minerva_core::{
-    DealBadge, Frame, ListedPrice, Minerva, PanelState, ReportAbout, ScreenPoint, Settings, ShopCapture, Size,
-    Verdict,
+    DealBadge, Frame, ItemCardView, ItemTooltip, ItemTooltipReading, ListedPrice, Minerva, PanelState,
+    ReportAbout, Request, ScreenPoint, Settings, ShopCapture, Size, Verdict,
 };
 use image::imageops::{self};
 use image::{Rgba, RgbaImage};
@@ -440,10 +440,60 @@ fn bands_too_narrow_or_too_wide_for_any_ui_size_or_with_no_listing_show_no_badge
 }
 
 #[test]
+fn the_selected_listing_keeps_its_badge_with_the_games_darker_orange_band() {
+    let file = "potions-and-a-selected-listing.png";
+    let mut image = image_of(file);
+    for pixel in image.pixels_mut() {
+        if pixel[0] > pixel[1] && pixel[1] > pixel[2] && pixel[0] - pixel[2] > 55 {
+            // The selected band can be darker while the blue bands keep their brightness.
+            for (channel, factor) in [0.905, 0.904, 0.87].into_iter().enumerate() {
+                pixel[channel] = (f32::from(pixel[channel]) * factor).round() as u8;
+            }
+        }
+    }
+    let samples = samples();
+    let sample = samples.iter().find(|sample| sample.file == file).unwrap();
+    let world = world(&samples, true);
+    let captures = vec![ShopCapture {
+        frame: common::dimmed(&image, 1.0),
+        origin: ScreenPoint { x: 0, y: 0 },
+        pointer: None,
+    }];
+    let mut wrong = Vec::new();
+    assert!(check(&world, sample, captures, file, &mut wrong).is_some(), "{}", wrong.join("\n"));
+}
+
+#[test]
 fn listings_read_before_the_pointer_and_its_tooltip_came_over_them_keep_their_badges_covered() {
     for size in [1.0, 1.5] {
         listings_read_before_the_pointer_and_its_tooltip_came_over_them_keep_their_badges_covered_at(size);
     }
+}
+
+#[test]
+fn the_shop_item_at_the_picture_column_is_the_listed_item() {
+    let mut minerva = started(&world(&samples(), true));
+    let mut settings = minerva.settings();
+    settings.hotkeys.item_card = "ctrl+shift+s".into();
+    minerva.restore(settings);
+    let capture = ShopCapture {
+        frame: common::dimmed(&image_of("equips-two-sold-out.png"), 1.0),
+        origin: ScreenPoint { x: 0, y: 0 },
+        pointer: None,
+    };
+    let read = minerva_core::PlayerShopReader::bundled().read(&capture);
+    let shop = read.shop.expect("shop");
+    let at = ScreenPoint { x: shop.area.x + 1, y: shop.rows[0].area.y + 1 };
+    minerva.on_player_shop_capture(capture);
+
+    assert_eq!(minerva.on_hotkey("ctrl+shift+s"), Some(Request::CaptureItemTooltip));
+    assert!(minerva.panel_state().deal_badges.is_none(), "the badges are hidden for the capture");
+    let state = minerva.on_item_tooltip_reading(Some(ItemTooltipReading { tooltip: ItemTooltip::None, pointer: at, at_ms: 1_000 }));
+    let Some(ItemCardView::Card(card)) = state.item_card.as_ref().map(|shown| &shown.view) else { panic!("the shop item has a card"); };
+    assert_eq!(card.name, "Red Guise");
+    let placement = state.item_card_placement.expect("a place for the card");
+    assert!(!placement.holds(at));
+    assert!(!placement.overlaps(shop.area));
 }
 
 fn listings_read_before_the_pointer_and_its_tooltip_came_over_them_keep_their_badges_covered_at(size: f32) {

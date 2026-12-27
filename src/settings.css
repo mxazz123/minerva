@@ -126,6 +126,12 @@
   text-align: right;
 }
 
+.deal-margin #cozy-key {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+}
+
 .deal-margin input:focus-visible {
   outline: 2px solid var(--edit);
   outline-offset: 1px;

@@ -1,6 +1,6 @@
 //! The Item Card (ADR 0010): the player hovers an item in the game and presses the hotkey
 //! (Ctrl+Shift+I by default). The shell captures the game's client area and the pointer,
-//! the Item Tooltip reader reads the item's name, and the card shows at the pointer what
+//! the Item Tooltip reader reads the item's name, and the card shows away from the pointer what
 //! the game's tooltip doesn't: what a shop pays for the item, and the market prices the
 //! player keeps for it on their Market Lines (ADR 0011), with links to its MeowDB page and
 //! to its page on maplestory.market, the market's listings and prices. The name is matched against OSMS's items on the player's
@@ -17,7 +17,7 @@ use crate::item_tooltip::{ItemTooltip, ItemTooltipReading};
 use crate::maplestory_market::{MARKET_REF, MARKET_SITE, Market, MarketRows};
 use crate::market_prices::{MarketPrice, MarketPrices};
 use crate::osms_items::{ItemFacts, ItemSet};
-use crate::panel::{GameWindow, ScreenPoint, ScreenRect, Size, in_view};
+use crate::panel::{GameWindow, ScreenPoint, ScreenRect, Size, clear_of, in_view, screen_at};
 use serde::Serialize;
 
 /// What a shop pays for an item.
@@ -188,7 +188,7 @@ struct Shown {
     card: u32,
     opened: Opened,
     /// Where the player dragged the card, relative to the game's client area; `None` while
-    /// it is at the pointer.
+    /// it is at its opening position.
     moved: Option<ClientOffset>,
     showing: Showing,
     /// What its market section has open.
@@ -204,12 +204,12 @@ pub(crate) enum Editing {
     Remove { line: String },
 }
 
-/// Where a card opened: at the pointer, where the hotkey was pressed over the item's
+/// Where a card opened: from the hotkey pressed over the item's
 /// tooltip; beside the panel, picked from Search; or beside a Deal Badge (`badge`, on
 /// screen) the player clicked, off the Player Shop (`shop`).
 #[derive(Clone, Copy)]
 enum Opened {
-    AtPointer(ScreenPoint),
+    FromHotkey { pointer: ScreenPoint, tooltip_name: Option<ScreenRect> },
     BesidePanel,
     BesideBadge { badge: ScreenRect, shop: ScreenRect },
 }
@@ -262,8 +262,13 @@ impl ItemCards {
             1 => Showing::Card(groups.remove(0)),
             _ => Showing::Choose(groups),
         };
-        self.open(Opened::AtPointer(reading.pointer), showing);
+        self.open(Opened::FromHotkey { pointer: reading.pointer, tooltip_name: Some(area) }, showing);
         Pressed::Shown
+    }
+
+    /// Open the card of a shop listing the Deal Finder has already identified.
+    pub fn show_from_hotkey(&mut self, pointer: ScreenPoint, tooltip_name: Option<ScreenRect>, ids: Vec<u32>) {
+        self.open(Opened::FromHotkey { pointer, tooltip_name }, Showing::Card(ids));
     }
 
     /// The player picked the items `ids`, which look alike, from Search: their card shows
@@ -369,11 +374,11 @@ impl ItemCards {
     }
 
     /// Where the card showing goes over `game`: where the player dragged it, wholly on a
-    /// monitor and moved off any of `avoid` (the captured regions); or else at the pointer
+    /// monitor and moved off any of `avoid` (the captured regions); or else away from the pointer
     /// ([`card_placement`]), or beside the `panel` and off our `others` windows as well
     /// ([`beside_panel`]). `None` while no card shows, or while one opened beside the panel
     /// has no panel to go beside.
-    pub fn placement(&self, game: &GameWindow, avoid: &[ScreenRect], panel: Option<ScreenRect>, others: &[ScreenRect]) -> Option<ScreenRect> {
+    pub fn placement(&self, game: &GameWindow, avoid: &[ScreenRect], panel: Option<ScreenRect>, others: &[ScreenRect], shop: Option<ScreenRect>) -> Option<ScreenRect> {
         let shown = self.shown.as_ref()?;
         let size = self.size;
         Some(match (shown.moved, shown.opened) {
@@ -381,7 +386,10 @@ impl ItemCards {
                 let (x, y) = (game.client.x + at.x, game.client.y + at.y);
                 in_view(game, ScreenRect { x, y, width: size.width, height: size.height.min(game.client.height) }, avoid)
             }
-            (None, Opened::AtPointer(pointer)) => card_placement(game, pointer, size, avoid),
+            (None, Opened::FromHotkey { pointer, tooltip_name }) => {
+                let avoid: Vec<_> = avoid.iter().chain(others).copied().chain(panel).chain(shop).collect();
+                return card_placement(game, pointer, tooltip_name, size, &avoid);
+            }
             (None, Opened::BesidePanel) => {
                 let panel = panel?;
                 let avoid: Vec<ScreenRect> = avoid.iter().chain(others).chain([&panel]).copied().collect();
@@ -413,7 +421,6 @@ impl ItemCards {
                 let card = card(ids, items, &picture)?;
                 let lines = market
                     .lines()
-                    .iter()
                     .map(|line| MarketLine { id: line.id.clone(), name: line.name.clone(), price: line.prices.get(&card.id).copied() })
                     .collect();
                 ItemCardView::Card(ItemCard {
@@ -486,24 +493,48 @@ pub(crate) fn icon_path(id: &str) -> String {
     format!("current/images/items/{id}.png")
 }
 
-/// The card's corner sits this far right of and below the pointer's tip (physical px), like
-/// the game's own tooltip: a click without moving the mouse still lands on the item.
-const POINTER_GAP: i32 = 8;
+/// Keep the window away from the game's pointer, including its hand graphic.
+const POINTER_CLEARANCE: i32 = 48;
+/// The title starts near the top left of the game's tooltip. Leave room for its border,
+/// a crafted item's maker above the title, and equipment details below it.
+const TOOLTIP_MARGIN: i32 = 32;
+const TOOLTIP_REACH: u32 = 640;
 /// Gap kept between the card and a captured region it moves clear of (physical px).
 const REGION_GAP: i32 = 8;
 
-/// Where the card of `size` goes for the pointer at `pointer`: its corner just below and
-/// right of the pointer, or left of it, or above it, whichever first stays inside the
-/// game's client area and off `avoid` (the captured regions, since our windows show in our
-/// captures). With none of them clear, below and right of the pointer, moved below (or
-/// above) the regions it would cover.
-fn card_placement(game: &GameWindow, pointer: ScreenPoint, size: Size, avoid: &[ScreenRect]) -> ScreenRect {
-    let client = game.client;
-    let (width, height) = (size.width.min(client.width), size.height.min(client.height));
-    let (right, left) = (pointer.x + POINTER_GAP, pointer.x - POINTER_GAP - width as i32);
-    let (below, above) = (pointer.y + POINTER_GAP, pointer.y - POINTER_GAP - height as i32);
-    let at = |x, y| ScreenRect { x, y, width, height };
-    first_clear(&[at(right, below), at(left, below), at(right, above), at(left, above)], client, avoid)
+/// Put a hotkey-opened card near a game edge, on the side away from the game tooltip.
+/// If the game is too small, also try the monitor's work area.
+fn card_placement(game: &GameWindow, pointer: ScreenPoint, tooltip_name: Option<ScreenRect>, size: Size, avoid: &[ScreenRect]) -> Option<ScreenRect> {
+    let cursor = ScreenRect {
+        x: pointer.x - POINTER_CLEARANCE,
+        y: pointer.y - POINTER_CLEARANCE,
+        width: (2 * POINTER_CLEARANCE) as u32,
+        height: (2 * POINTER_CLEARANCE) as u32,
+    };
+    let tooltip = tooltip_name.map(|name| ScreenRect {
+        x: name.x - TOOLTIP_MARGIN,
+        y: name.y - TOOLTIP_MARGIN,
+        width: (name.width + 2 * TOOLTIP_MARGIN as u32).max(TOOLTIP_REACH),
+        height: TOOLTIP_REACH,
+    });
+    let protected: Vec<_> = [cursor].into_iter().chain(tooltip).collect();
+    let all: Vec<_> = protected.iter().chain(avoid).copied().collect();
+    let left_first = tooltip_name.map_or(pointer.x >= game.client.x + game.client.width as i32 / 2, |name| name.x >= pointer.x - REGION_GAP);
+    let find = |within: ScreenRect, avoid: &[ScreenRect]| {
+        let (width, height) = (size.width.min(within.width), size.height.min(within.height));
+        let inset = REGION_GAP.min((within.width - width) as i32 / 2);
+        let left = within.x + inset;
+        let right = within.x + (within.width - width) as i32 - inset;
+        let xs = if left_first { [left, right] } else { [right, left] };
+        let top = within.y;
+        let bottom = top + (within.height - height) as i32;
+        let aligned = (pointer.y - height as i32 / 2).clamp(top, bottom);
+        let spots = [aligned, top, bottom].map(|y| xs.map(|x| ScreenRect { x, y, width, height })).into_iter().flatten();
+        let clear = |spot: &ScreenRect| avoid.iter().all(|region| !spot.overlaps(*region));
+        spots.clone().find(clear).or_else(|| spots.map(|spot| clear_of(spot, avoid, within)).find(clear))
+    };
+    let screen = screen_at(game, pointer.x, pointer.y);
+    find(game.client, &all).or_else(|| find(screen, &all)).or_else(|| find(screen, &protected))
 }
 
 /// The card's side sits this far from the panel's (physical px), as the Grind Tracker's.

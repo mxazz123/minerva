@@ -42,6 +42,16 @@
           </div>
           <div class="settings-head">
             <h3 class="settings-heading">Market Prices</h3>
+            <p class="settings-intro">Cozy Markets updates usual prices every six hours. Your API key stays encrypted on this PC.</p>
+            <button type="button" class="text-button" id="cozy-apply" data-focus="cozy-apply">Get a Cozy Markets key</button>
+          </div>
+          <div class="deal-margin">
+            <label class="action" for="cozy-key">Cozy API key</label>
+            <input id="cozy-key" type="password" placeholder="cozy_…" autocomplete="off" maxlength="512" spellcheck="false" data-focus="cozy-key" />
+            <button type="button" class="text-button" id="cozy-save" data-focus="cozy-save">Save</button>
+          </div>
+          <p class="settings-intro" id="cozy-status" role="status"></p>
+          <div class="settings-head">
             <p class="settings-intro" id="market-intro">Shows the Going rate and Cheapest now from maplestory.market on each Item Card, and lets the Deal Finder compare shop prices with them. Minerva asks owlofminerva.app for the prices of the items you look at, and only sends their item numbers. Turn this off and it stops asking.</p>
           </div>
           <label class="grind-switch" aria-describedby="market-intro">

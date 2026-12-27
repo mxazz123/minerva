@@ -97,6 +97,12 @@ const MODES: [Mode; 7] = [
 ];
 
 fn main() {
+    // Match the desktop app: GDI captures physical pixels even at 200% scaling.
+    #[cfg(windows)]
+    unsafe {
+        use windows::Win32::UI::HiDpi::{SetProcessDpiAwarenessContext, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2};
+        let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    }
     let args: Vec<String> = std::env::args().skip(1).collect();
     if let Some((_, run, usage)) = MODES.iter().find(|(name, ..)| args.first().map(String::as_str) == Some(*name)) {
         if let Err(e) = run(&args[1..]) {

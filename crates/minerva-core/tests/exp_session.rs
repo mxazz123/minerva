@@ -1241,3 +1241,22 @@ fn after_a_death_the_gauge_marks_the_ground_it_took_back_until_the_bar_is_past_i
     assert_eq!(lost(&read(&mut minerva, 90 * S, 300, percent(300))), Some(798));
     assert_eq!(lost(&read(&mut minerva, 100 * S, 336, percent(336))), None);
 }
+
+#[test]
+fn map_log_uses_confirmed_maps_and_restores_only_finished_blocks() {
+    let mut player = common::player::Player::clocked(tracking());
+    player.arrive(SUNSET_SAMPLE);
+    let state = player.hunt(6 * MIN, 10);
+    assert_eq!(state.map_exp.per_hour, Some(3600));
+    assert_eq!(state.map_exp.rows.len(), 1);
+    assert_eq!(state.map_exp.rows[0].id, SUNSET_SKY_ID);
+    assert_eq!(state.map_exp.rows[0].exp, 300);
+    let moved = player.arrive(CONSTRUCTION_SAMPLE);
+    assert_eq!(moved.map_exp.seconds, 0);
+    assert_eq!(moved.map_exp.per_hour, None);
+    let mut restored = tracking();
+    restored.restore_map_exp(player.minerva.map_exp().clone());
+    let again = restored.tick(10);
+    assert_eq!(again.map_exp.rows, state.map_exp.rows);
+    assert_eq!(again.map_exp.seconds, 0);
+}

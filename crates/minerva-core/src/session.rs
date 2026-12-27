@@ -434,6 +434,7 @@ struct Misfits {
 /// The Session and what it has learned about the level from the EXP bar.
 #[derive(Debug, Default)]
 pub(crate) struct Session {
+    pub map_log: crate::map_exp::MapLog,
     /// The level's total, learned from the readings accepted in this level.
     total: Option<Total>,
     /// The last reading accepted.
@@ -1057,6 +1058,7 @@ impl Session {
     /// readings rejected so far no longer count towards a character switch. Nothing is
     /// left to undo.
     pub fn reset(&mut self) {
+        self.map_log.stop();
         self.figures = None;
         self.misfits = None;
         self.largest_gain_hundredths = 0;
@@ -1249,6 +1251,7 @@ impl Session {
     /// The panel confirmed another map: a new Visit starts, as of the latest time seen.
     /// The share of the map's ceiling counts only the play since.
     pub fn arrive(&mut self) {
+        self.map_log.stop();
         let now = self.now;
         self.end_visit_loot(VisitLoot::default());
         self.notes.push(Note::Visit);
@@ -1368,10 +1371,17 @@ impl Session {
 
     /// The EXP changed by `gain` at `at`: the Session starts (from the EXP the bar shows
     /// now), or counts it. The Session's figures, if the EXP changed.
+    pub fn sync_map_exp(&mut self, map: Option<&crate::CurrentMap>, clock: Option<u64>, view: &mut crate::MapExpView) {
+        self.map_log.sync(map, clock, self.now, self.best_kind().is_party(), view);
+    }
+
     fn change(&mut self, gain: i64, at: u64) -> Option<&mut Figures> {
         if gain == 0 {
             return None;
         }
+        let job = self.character.as_ref().and_then(|c| c.job.as_deref());
+        let level = self.character.as_ref().and_then(|c| c.level).or(self.level);
+        self.map_log.change(at, gain, self.best_kind().is_party(), level, job);
         match &mut self.figures {
             Some(figures) => figures.change(gain, at),
             None => {

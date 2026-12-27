@@ -134,6 +134,19 @@
                  lines' ink, so a dip in mesos an hour has its reason in sight. -->
             <p class="line" id="tracking-pickup-covered" hidden>The Pickup Log is covered, so some mesos may be missed.</p>
           </div>
+          <details class="map-exp" id="map-exp" hidden>
+            <summary>Map EXP <b id="map-pace"></b></summary>
+            <p id="map-name"></p>
+            <p id="map-run"></p>
+            <p id="map-progress"></p>
+            <div class="map-heading">
+              <b>My map log</b>
+              <button type="button" class="text-button" id="best-maps"
+                title="Open mcwo.app with your level, class and solo filter">Best maps &#8599;</button>
+            </div>
+            <p id="map-empty">Farm here for 5 minutes to add a row.</p>
+            <ol id="map-log"></ol>
+          </details>
           <!-- The game's own EXP gauge, as its status bar draws it: the last reading. -->
           <div class="exp" id="tracking-exp" hidden>
             <!-- Beside the reading, the Character playing, as the game's Status Bar names them. -->

@@ -10,6 +10,28 @@ Its map and mob data come from the files [OSMS Data Explorer](https://osmsdataex
 
 Download the latest Windows installer from [Releases](https://github.com/itechify/minerva/releases/latest). Each release says which file to pick. Minerva isn't made, endorsed or supported by NEXON, and using any third-party tool with MapleStory is at your own risk. Help & Setup's About & Credits credits the data, the recognition model and the typeface, and [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) lists everything bundled.
 
+## Map EXP in this fork
+
+Open **Grind Tracker** and expand **Map EXP**. A confirmed map and the first accepted EXP gain start a
+run. The live EXP/h is the average for that run. After 5 minutes, and every 5 minutes thereafter, the
+local log updates and ranks the rows by EXP/h. Hover over the row details for total EXP and completed
+15-minute runs. A map change, loss of map certainty, death, tracker reset, solo/party change or 15 seconds
+without EXP starts a fresh timer. A level-up keeps the run going. Each block is credited to the level
+shown at completion. Minerva detects party bonus EXP over the last five active minutes and cannot tell
+the exact party size.
+
+The most recent 128 groups by UTC day, map ID, class, level and solo/party are kept in
+`%APPDATA%\com.itechify.minerva\map-exp.json`. The log contains no player names. Only clicking
+**Best maps** opens [mcwo.app](https://mcwo.app/) with the available class, level and solo filter.
+No runs are sent there. The timing and filters follow
+[Maple Classic Exp Overlay](https://github.com/beanguri/Maple-Classic-Exp-Overlay/tree/97049b7709f5c4d8f8805ff07b4432eb51d35428)
+under its [MIT license](licenses/Maple-Classic-Exp-Overlay.txt).
+
+## Cozy Markets
+
+[Configure the price importer](tools/minerva-niadb/README.md) and save a developer key in Settings.
+This fork keeps the shop reader and Item Card for price comparison. It does not publish or remove listings.
+
 ## NiaDB market prices
 
 This fork adds a [Market Import tool](tools/minerva-niadb/README.md) for Minerva. It accepts saved price

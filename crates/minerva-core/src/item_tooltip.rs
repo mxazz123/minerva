@@ -5,8 +5,8 @@
 //!    with the tooltip's dark slate fill to its left. The stat lines' bullets are orange,
 //!    and a crafted item's maker line above the name has none, so the bullet marks the
 //!    name line wherever the game puts the tooltip (below the pointer, or moved up or
-//!    beside it near the window's edges). Of the bullets near the pointer, the nearest
-//!    whose name could be found counts.
+//!    beside it near the window's edges). Start with the nearest title. When the game
+//!    displays an equipment comparison, the left title belongs to the hovered item.
 //! 2. The name is bold near-white ink (218,218,223) starting just right of the bullet,
 //!    taller than it, on the slate fill. The game world shows through the fill, dimmed
 //!    and tinted blue, so only bright, near-neutral pixels count as ink. The name ends
@@ -57,6 +57,15 @@ pub enum ItemTooltip {
     Found { area: ScreenRect, name: Option<String> },
 }
 
+impl ItemTooltip {
+    pub(crate) fn name_area(&self) -> Option<ScreenRect> {
+        match self {
+            Self::Found { area, .. } => Some(*area),
+            Self::None => None,
+        }
+    }
+}
+
 /// Reads Item Lookup captures with the bundled recogniser (ADR 0002), which it shares
 /// with the other readers.
 pub struct ItemTooltipReader {
@@ -98,25 +107,46 @@ impl ShopTooltipReader {
     }
 }
 
-/// The Item Tooltip nearest `pointer` in `img`, its name read by `read` from its ink (black
-/// on white).
+/// The hovered Item Tooltip, its name read by `read` from its ink (black on white).
 fn find(img: &RgbImage, origin: ScreenPoint, pointer: ScreenPoint, mut read: impl FnMut(&GrayImage) -> Option<String>) -> ItemTooltip {
     let pointer = (pointer.x - origin.x, pointer.y - origin.y);
     let mut bullets = bullets(img, pointer);
     bullets.sort_by_key(|b| distance_sq(b, pointer));
-    if let Some((bullet, line)) = bullets.iter().find_map(|b| Some((b, name_line(img, b)?))) {
+    let candidate = bullets.iter().find_map(|bullet| Some((bullet, name_line(img, bullet)?)));
+    let (bullet, line) = match candidate {
+        Some((nearest, line)) => match bullets.iter().filter(|left| comparison_left(img, left, nearest)).max_by_key(|left| left.x0) {
+            Some(left) => (Some(left), name_line(img, left)),
+            None => (Some(nearest), Some(line)),
+        },
+        None => (bullets.first(), None),
+    };
+    if let Some((bullet, line)) = bullet.zip(line) {
         let slack = line.y1 - line.y0;
         let area = Rect { x: bullet.x0, y: line.y0, w: line.x1 + slack - bullet.x0, h: line.y1 - line.y0 };
         return ItemTooltip::Found { area: area.on_screen(origin), name: read(&name_ink(img, &line)) };
     }
     // A bullet with nothing readable beside it: the name may be covered.
-    match bullets.first() {
+    match bullet {
         Some(b) => {
             let area = Rect { x: b.x0, y: b.y0.saturating_sub(b.h()), w: b.w() + NAMELESS_SLACK, h: 3 * b.h() };
             ItemTooltip::Found { area: area.on_screen(origin), name: None }
         }
         None => ItemTooltip::None,
     }
+}
+
+/// Comparison titles line up across two adjacent equipment panels. The title dots
+/// and panel width scale together with the game UI.
+fn comparison_left(img: &RgbImage, left: &Component, right: &Component) -> bool {
+    let dot = left.w().max(right.w());
+    let separation = right.x0.saturating_sub(left.x0);
+    if !(35 * dot..=70 * dot).contains(&separation) || left.y0.abs_diff(right.y0) > dot {
+        return false;
+    }
+    // Check the slate title background well inside the left panel, above the letters.
+    let x = left.x0 + separation / 2;
+    let y = left.y0.saturating_sub(2 * left.h());
+    fill(img.get_pixel(x, y).0)
 }
 
 /// The name's ink, black on white.

@@ -20,7 +20,7 @@ mod common;
 
 use common::{FakeSource, client_of, SUNSET_SAMPLE, KERNING_SAMPLE, CONSTRUCTION_SAMPLE};
 use minerva_core::bug_report::{self, Event};
-use minerva_core::{Minerva, PanelState, ReportAbout, ScreenPoint, ScreenRect, Settings, StatusBar, StatusBarCapture, StatusBarNearMiss};
+use minerva_core::{ExpBar, Minerva, PanelState, ReportAbout, ScreenPoint, ScreenRect, Settings, StatusBar, StatusBarCapture, StatusBarNearMiss};
 
 /// What a sample's name says it shows: `None` for no Status Bar, else its level, its job
 /// (as the file names it) and its name, if the crop keeps it.
@@ -109,6 +109,22 @@ fn every_status_bar_sample_reads_as_its_name_says_or_as_unreadable_never_wrong()
     // The samples were all read whole when they were added: a reader that reads less of them
     // has got worse, though it says nothing wrong.
     assert!(unreadable.is_empty(), "now unreadable:\n{}", unreadable.join("\n"));
+}
+
+#[test]
+fn fractional_ui_size_reads_exp_from_the_status_bar() {
+    let file = common::samples_in("status-bar").join("36__bandit--live-2560x1600.png");
+    let image = image::open(file).expect("status bar sample").to_rgba8();
+    let mut minerva = started();
+    minerva.on_game_window(Some(common::window_at_origin(2560, 1600)));
+    let strip = minerva.panel_state().status_bar_capture.expect("status bar capture");
+    let capture = StatusBarCapture {
+        frame: common::dimmed(&image, 1.0),
+        origin: ScreenPoint { x: strip.x, y: strip.y },
+    };
+
+    let state = minerva.on_status_bar_capture(capture);
+    assert_eq!(state.exp_bar, Some(ExpBar { exp: 54_457, percent_hundredths: 2795 }));
 }
 
 /// The Status Bar `img` reads as in a core of its own, at the screen's origin.

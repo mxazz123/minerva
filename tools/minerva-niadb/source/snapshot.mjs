@@ -3,9 +3,14 @@
 // price came from beyond its source key.
 
 const MAX_AGE_MS = 24 * 60 * 60 * 1000;
+export const GAME_ITEM_ID = /^0?[1-5]\d{6}$/;
+export const MAX_PRICE_MESOS = 1e13;
 const WORLDS = new Map([['windia', 'Windia'], ['zenith', 'Zenith']]);
 const TIME_WITH_ZONE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/;
 const SOURCES = new Map([
+  ['cozy', { name: 'Cozy Markets', metrics: [
+    { field: 'usualPrice', slug: 'usual-price', label: '常见价' },
+  ] }],
   ['niadb', { name: 'MeowDB', metrics: [
     { field: 'lowestAsk', slug: 'lowest-ask', label: '最低挂单' },
     { field: 'usualPrice', slug: 'usual-price', label: '常见价' },
@@ -23,7 +28,7 @@ export function parsePriceSnapshot(snapshot, source, expectedWorld, now = Date.n
   const declaredSource = snapshot.version === 1 ? 'niadb' : snapshot.source;
   const provider = SOURCES.get(source);
   if (!provider || source !== declaredSource) {
-    throw new Error('The snapshot source must match --source (niadb or metacw).');
+    throw new Error('The snapshot source must match --source (niadb, cozy or metacw).');
   }
   const world = WORLDS.get(String(snapshot.world).toLowerCase());
   if (!world || world.toLowerCase() !== String(expectedWorld).toLowerCase()) {
@@ -37,7 +42,7 @@ export function parsePriceSnapshot(snapshot, source, expectedWorld, now = Date.n
   const items = new Map();
   for (const row of snapshot.items) {
     const id = String(row?.gameItemId ?? '');
-    if (!/^0?[1-5]\d{6}$/.test(id)) {
+    if (!GAME_ITEM_ID.test(id)) {
       throw new Error(`Invalid game item ID: ${id}. Use a game ID, not a NiaDB page number.`);
     }
     const gameItemId = id.padStart(8, '0');
@@ -68,7 +73,7 @@ function parseObservedAt(value, label) {
 
 function parseMesos(value, itemId, field) {
   if (value == null) return undefined;
-  if (!Number.isSafeInteger(value) || value < 1 || value > 1e13) {
+  if (!Number.isSafeInteger(value) || value < 1 || value > MAX_PRICE_MESOS) {
     throw new Error(`Item ${itemId}: ${field} must be a positive whole amount in mesos.`);
   }
   return value;

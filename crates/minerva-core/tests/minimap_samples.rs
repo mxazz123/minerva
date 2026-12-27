@@ -24,8 +24,9 @@ use std::path::PathBuf;
 /// Map names that differ only in a trailing Roman numeral: ocrs reads the game font's
 /// "II" and "III" as an unknown glyph, which once snapped both to "The Tree That Grew I".
 #[test]
-fn the_tree_that_grew_i_ii_and_iii_each_show_their_own_map() {
+fn roman_suffixes_including_viii_each_show_their_own_map() {
     for (sample, id, map_name) in [
+        ("victoria-road__tree-dungeon-forest-up-north-viii--wide", "010002082", "Tree Dungeon, Forest Up North VIII"),
         ("victoria-road__the-tree-that-grew-i--title-region", "010002060", "The Tree That Grew I"),
         ("victoria-road__the-tree-that-grew-ii--title-region", "010002061", "The Tree That Grew II"),
         ("victoria-road__the-tree-that-grew-iii--title-region", "010002062", "The Tree That Grew III"),
@@ -37,6 +38,29 @@ fn the_tree_that_grew_i_ii_and_iii_each_show_their_own_map() {
         let shown = state.map.as_ref().map(|m| (m.id.as_str(), m.street_name.as_str(), m.map_name.as_str()));
         assert_eq!(shown, Some((id, "Victoria Road", map_name)), "{sample}");
         assert!(!state.not_sure, "{sample}");
+    }
+}
+
+/// Remove one or two upright strokes from the same title to exercise each
+/// neighbour. OCR alone collapses several of these names to the same suffix.
+#[test]
+fn shorter_forest_up_north_titles_are_not_read_as_viii() {
+    for (cut, expected) in [(506, "VII"), (500, "VI")] {
+        let mut frame = sample_frame("victoria-road__tree-dungeon-forest-up-north-viii--wide", 0);
+        for y in 88..115 {
+            let background = (y * frame.width as usize + 474) * 4;
+            for x in cut..516 {
+                let offset = (y * frame.width as usize + x) * 4;
+                frame.rgba.copy_within(background..background + 4, offset);
+            }
+        }
+        let mut minerva = Minerva::new(FakeSource::osms());
+        minerva.on_frame(frame.clone());
+        frame.at_ms = 333;
+        let state = minerva.on_frame(frame);
+        assert_eq!(state.map.as_ref().map(|m| m.map_name.clone()),
+            Some(format!("Tree Dungeon, Forest Up North {expected}")));
+        assert!(!state.not_sure);
     }
 }
 

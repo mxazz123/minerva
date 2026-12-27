@@ -1,4 +1,24 @@
-# MeowDB 和 MetaCW 价格导入 Minerva
+# Cozy Markets prices for Minerva
+
+Install Node.js 22 or later. With Minerva closed, configure
+`%APPDATA%\com.itechify.minerva\niadb-poll.json` using absolute paths to Node and this directory.
+For example, a Windows installation can use the following file.
+
+```json
+{
+  "node": "C:/Program Files/nodejs/node.exe",
+  "importerDir": "C:/src/minerva/tools/minerva-niadb",
+  "worlds": ["Windia", "Zenith"]
+}
+```
+
+Open Settings, get a [Cozy Markets developer key](https://cozy.markets/developers) and save it.
+The Windows app stores it under the current user with DPAPI and supplies it over stdin. Keep the
+key out of this file and the repository. The worker runs with Minerva, respects the feed refresh time,
+and stops on authentication failures. Check Settings for the time and count per world. Only the usual
+price is imported. Run `node --test` in this directory for offline tests.
+
+## MeowDB 和 MetaCW 价格导入 Minerva
 
 适用于 Minerva 0.19.0。Windows 上需要 Node.js 22 或以上。扩展使用 Minerva 自带的
 [Market Imports](https://github.com/itechify/minerva/blob/v0.19.0/docs/adr/0013-market-imports-taken-in-while-minerva-runs.md)。

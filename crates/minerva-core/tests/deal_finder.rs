@@ -316,6 +316,32 @@ fn choices(state: &PanelState) -> Vec<(String, bool)> {
 }
 
 #[test]
+fn cozy_takes_over_only_the_matching_world_after_a_successful_import() {
+    let mut m = on();
+    let mut saved = market();
+    saved.lines[0].id = "niadb:windia:usual-price".into();
+    saved.lines[1].id = "niadb:zenith:lowest-ask".into();
+    saved.deal_line = Some(saved.lines[0].id.clone());
+    m.restore_market_prices(saved);
+    m.on_player_shop_reading(shop(vec![row(0, Some("Garnet"), Some((1, 999)))], 400));
+    assert!(m.panel_state().deal_finder.from_nia_db);
+    let state = m.import_market_prices(minerva_core::MarketImport {
+        version: 2,
+        lines: vec![SavedMarketLine {
+            id: "cozy:windia:usual-price".into(),
+            name: "Cozy Markets".into(),
+            prices: [(GARNET.into(), MarketPrice { mesos: 900, set_at_unix_ms: Some(111) })].into(),
+        }],
+    });
+    assert!(state.deal_finder.from_cozy);
+    assert!(!state.deal_finder.from_nia_db);
+    assert!(choices(state).contains(&("Cozy Markets".into(), true)));
+    assert!(!choices(state).iter().any(|(name, _)| name == "Your price"));
+    assert!(choices(state).contains(&("Lowest ask".into(), false)));
+    assert_eq!(verdicts(state), [Verdict::NoDeal { item: item(GARNET, "Garnet"), listed: listed(1, 999), percent: 11, line_mesos: 900 }]);
+}
+
+#[test]
 fn the_deal_line_is_chosen_in_the_settings_window_and_saved_with_the_market_prices() {
     let mut minerva = on();
     minerva.on_player_shop_reading(shop(vec![row(0, Some("Garnet"), Some((1, 999)))], 400));
@@ -357,7 +383,7 @@ fn choosing_a_line_that_isnt_there_changes_nothing() {
 fn the_badges_sit_beside_the_shops_window_level_with_each_listing() {
     let mut minerva = on();
     let state = minerva.on_player_shop_reading(shop(vec![row(0, Some("Garnet"), Some((1, 999))), row(2, None, None)], 400));
-    let DealBadges { placement, badges } = state.deal_badges.clone().expect("badges");
+    let DealBadges { placement, badges, .. } = state.deal_badges.clone().expect("badges");
     assert_eq!(placement, ScreenRect { x: 1199, y: 600, width: 160, height: 367 });
     let tops: Vec<(u32, u32, u32)> = badges.iter().map(|b: &DealBadge| (b.row, b.top, b.height)).collect();
     assert_eq!(tops, [(0, 0, 54), (1, 125, 54)]);
@@ -381,7 +407,7 @@ fn at_another_ui_size_the_shops_window_is_as_much_smaller() {
     let band = ShopRow { area: ScreenRect { x: list.x + 37, y: 600, width: 162, height: 35 }, ..row(0, None, None) };
     let reading = ShopReading { shop: Some(ShopList { area: list, rows: vec![band] }), hover: None, at_ms: 400, near_miss: None };
     let state = minerva.on_player_shop_reading(reading);
-    let DealBadges { placement, badges } = state.deal_badges.clone().expect("badges");
+    let DealBadges { placement, badges, .. } = state.deal_badges.clone().expect("badges");
     assert_eq!(placement.x, list.x + 518 + 6, "right of a window 809 × 162/253 px right of the list");
     assert_eq!(badges.iter().map(|b| (b.top, b.height)).collect::<Vec<_>>(), [(0, 35)]);
 }

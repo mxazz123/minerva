@@ -121,6 +121,7 @@ test('a server-side failure is asked once more, after waiting for its turn', asy
   const slept = [];
   const snapshot = await loadMeowdbSnapshot({
     world: 'Windia', contact: 'you@example.com', approved: true,
+    now: () => Date.parse(MACHINE.meta.generatedAt),
     fetchImpl: () => {
       calls += 1;
       return calls === 1 ? response({ error: 'busy' }, null, 503) : response(MACHINE);

@@ -1464,11 +1464,10 @@ Ink.
   map's data, so the card has no loading or problem notes of its own.
 
 ### Item Card
-A window of its own at the pointer (ADR 0010), built as the Grind Tracker's and the Personal Bests window are: the
+A window of its own (ADR 0010), built as the Grind Tracker's and the Personal Bests window are: the
 panel's see-through glass under the window bar, which the player drags it by, with the owl icon, "Item Card" and the
-game-blue ×. It opens with its corner 8px below and right of the pointer's tip, as the game draws its tooltip, so a
-click without moving still lands on the item; left of the pointer or above it at the game window's edges, and clear of
-the captured regions. It may cover the game's tooltip. Picked in Search, it opens beside the panel instead, 8px from it
+game-blue ×. From the hotkey, it opens near a game edge with room clear of the pointer and the game's tooltip. It looks
+for space clear of the Player Shop and other Minerva windows. Picked in Search, it opens beside the panel, 8px from it
 with the tops level, as the Grind Tracker sits: on the side towards the middle of the game, or the other side, inside
 the game window and clear of the captured regions and the Grind Tracker; it follows the panel. Dragged, it stays where
 the player leaves it until it closes. It stays until its × or the hotkey again, and unlike the Mob Card it takes clicks.
@@ -1486,7 +1485,7 @@ under the last line, as it has no corner grips.
 - **Market:** under a Panel Rule, a heading row: "Market" in 12px bold Panel Ink Steel at the left, and at its right two
   light 19px icon buttons, 5px apart: a + that adds a Market Line ("Add a market line to every card"), and an arrow out
   of a box that opens the item's page on maplestory.market while those prices are on. With those prices off, the arrow
-  opens the item's MeowDB page. Under it, 2px down,
+  opens Cozy Markets using the same item mapping as the card title. Under it, 2px down,
   maplestory.market's two rows while they're on, "Going rate" and "Cheapest now", then a row per Market Line, all 1px
   apart and set as the figures above. maplestory.market's rows are text, not links: the figure in 13px bold ("120
   mesos"), or why there's none in 12px regular Panel Ink Steel, and
@@ -1494,7 +1493,7 @@ under the last line, as it has no corner grips.
   the item's price on it right-aligned in 13px bold, or "Not set" in 12px regular Panel Ink Steel.
   Both are links, as the item's name is: the name opens its name field ("Rename or remove “Typical”"), the price its
   price field, with the day it was set in its tooltip. At the section's foot, 2px down, "Prices from maplestory.market"
-  while its rows show (its credit), otherwise "Look it up on MeowDB", in 11px/14px at the left, one link:
+  while its rows show (its credit), otherwise "Look it up on Cozy Markets" or "Prices from Cozy Markets" after import, in 11px/14px at the left, one link:
   Panel Ink Steel with the site's name in Portal Blue at rest, so it reads as a link among the card's quiet ones;
   all Portal Blue and underlined under the pointer, all Frame Navy pressed; opening the same page: the look-up in words,
   under every line, there with no lines too. If a Market Line with a NiaDB price is visible, a second footer link,
@@ -1574,6 +1573,12 @@ detective owl (the app's owl peering through a magnifying glass, at its own 32 p
 state in regular, "Comparing with Typical", or "Comparing with
 maplestory.market's Going rate" (and its Deal Margin) under it in 12px Panel Ink Steel, and a Turn off text button.
 While it is on, the collapsed icon's owl is the detective owl at its own 42 pixels.
+
+### Map EXP
+In the Grind Tracker, Map EXP opens a local log sorted by EXP per hour. Its summary shows the current
+run on the confirmed map. The details give the map name, elapsed time, EXP earned and time to the next
+five-minute checkpoint. Best maps opens mcwo.app with class, level and a solo filter when applicable.
+The local log shares no character names or runs with the site.
 
 ### Navigation
 The Hunting Target or the Destination and the way there, a section between the Map and the Mobs that shows whenever
@@ -1672,7 +1677,7 @@ player guidance in the FAQ's Setup & hotkeys answers.
   switch row as the Grind Tracker's: "Prices from maplestory.market". Then the Deal Finder's heading and line, and in an
   inset box as the switches', "Deal Line" in 13px Panel Ink Steel over a radio per choice, 19px rows of 13px Panel Ink
   with an Edit Blue radio: the Going rate and Cheapest now while they're on, then the player's lines. A click chooses at
-  once, without taking the keyboard. The Deal Margin's box under it.
+  once, without taking the keyboard. The Deal Margin's box sits under it.
 - **Grind Tracker:** heading over a one-line explanation, then a switch row in the Deal Margin's inset box:
   13px Panel Ink Steel label and Edit Blue checkbox at the right.
 - **Focus and speech:** the active hotkey row takes focus while waiting; button focus returns when done. Feedback

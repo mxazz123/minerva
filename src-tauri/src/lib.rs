@@ -21,9 +21,11 @@ mod hotkeys;
 mod http;
 mod item_card;
 mod leaderboards;
+mod map_exp;
 mod map_loot;
 mod market_prices;
 mod meowdb;
+mod cozy;
 mod old_caches;
 pub mod osms;
 mod owl_bubble;
@@ -346,6 +348,8 @@ pub fn run() {
             // The Map Loot waiting to be sent, the Visit under way when Minerva closed among it.
             let (map_loot_file, saved_map_loot) = map_loot::MapLootFile::load(map_loot::path(app.handle())?);
             minerva.restore_map_loot(saved_map_loot);
+            let (map_exp, saved_map_exp) = map_exp::MapExpFile::load(app.path().app_config_dir()?.join("map-exp.json"));
+            minerva.restore_map_exp(saved_map_exp);
             // Whether this build can update in place, or only say a newer version is out.
             let build = updates::build();
             minerva.on_build(build);
@@ -409,14 +413,19 @@ pub fn run() {
             let updater = updates::Updater::new(app.handle().clone(), build, app.state::<Sender<Command>>().inner().clone());
             std::thread::Builder::new().name("core-loop".into()).spawn(move || {
                 let files =
-                    Files { settings: settings_path, bests: bests_file, market_prices: prices_file, map_loot: map_loot_file, market_imports };
+                    Files { settings: settings_path, bests: bests_file, market_prices: prices_file, map_loot: map_loot_file, map_exp, market_imports };
                 core_loop(handle, windows, minerva, reader, commands_rx, files, Online { uploader, updater })
             })?;
+            cozy::start(app.handle());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             act,
             open_nia_market,
+            map_exp::open_best_maps,
+            cozy::open_cozy,
+            cozy::cozy_status,
+            cozy::set_cozy_key,
             page_height,
             page_width,
             view::page_view,
@@ -525,6 +534,7 @@ struct Files {
     bests: bests::BestsFile,
     market_prices: market_prices::MarketPricesFile,
     map_loot: map_loot::MapLootFile,
+    map_exp: map_exp::MapExpFile,
     market_imports: PathBuf,
 }
 
@@ -536,6 +546,7 @@ struct Saved {
     bests: u64,
     prices: u64,
     map_loot: u64,
+    map_exp: u64,
 }
 
 /// What the core loop asks over the network for the core: the uploads to the Map
@@ -578,6 +589,7 @@ fn save_revised<T: files::JsonShape>(file: &files::GuardedJsonFile<T>, revision:
 fn save_changed(minerva: &Minerva, files: &Files, saved: &mut Saved) {
     save_revised(&files.bests, minerva.bests_revision(), &mut saved.bests, || minerva.bests());
     save_revised(&files.market_prices, minerva.market_prices_revision(), &mut saved.prices, || minerva.market_prices());
+    save_revised(&files.map_exp, minerva.map_exp_revision(), &mut saved.map_exp, || minerva.map_exp().clone());
     save_revised(&files.map_loot, minerva.map_loot_revision(), &mut saved.map_loot, || minerva.map_loot());
 }
 
@@ -813,6 +825,7 @@ fn core_loop(
             bests: minerva.bests_revision(),
             prices: minerva.market_prices_revision(),
             map_loot: minerva.map_loot_revision(),
+            map_exp: minerva.map_exp_revision(),
         };
     let Windows {
         overlay: mut window,

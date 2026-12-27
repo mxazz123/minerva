@@ -49,6 +49,7 @@ pub struct DealFinderView {
     pub from_market: bool,
     /// The Deal Line contains prices imported from NiaDB.
     pub from_nia_db: bool,
+    pub from_cozy: bool,
     /// What the Settings window offers as the Deal Line: maplestory.market's figures while
     /// they are on, then the player's Market Lines.
     pub choices: Vec<DealLineChoice>,
@@ -139,6 +140,8 @@ pub struct DealItem {
 #[serde(rename_all = "camelCase")]
 pub struct DealBadges {
     pub placement: ScreenRect,
+    #[serde(skip)]
+    pub shop_slots: Vec<ScreenRect>,
     pub badges: Vec<DealBadge>,
 }
 

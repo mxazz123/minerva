@@ -15,6 +15,12 @@ use tauri::{AppHandle, Emitter, Manager, State};
 #[derive(Default)]
 pub struct PageViews(Mutex<HashMap<&'static str, Value>>);
 
+impl PageViews {
+    pub(crate) fn get(&self, label: &str) -> Option<Value> {
+        self.0.lock().unwrap().get(label).cloned()
+    }
+}
+
 /// Sends one page its view as an event.
 pub struct ViewSender {
     label: &'static str,
@@ -46,5 +52,5 @@ impl ViewSender {
 /// What the asking window's page renders, as last sent (`None` before the first).
 #[tauri::command]
 pub async fn page_view(window: tauri::Window, views: State<'_, PageViews>) -> Result<Option<Value>, String> {
-    Ok(views.0.lock().unwrap().get(window.label()).cloned())
+    Ok(views.get(window.label()))
 }

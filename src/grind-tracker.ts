@@ -1,3 +1,4 @@
+import { renderMapExp, type MapExp } from "./map-exp";
 import "./errors";
 import { byId, setWindowOpacity, span } from "./dom";
 import type { Character, ExpRate, ExpTracking, Loot, PacePoint, PaceTrace } from "./exp-tracking";
@@ -10,6 +11,7 @@ import { dragByHandles, followView, heightReporter, pressControls } from "./shel
 export type TrackerView = {
   shown: boolean;
   tracking: ExpTracking;
+  mapExp?: MapExp;
   character: Character | null;
   personalBests: boolean;
   personalBestsOpen: boolean;
@@ -140,6 +142,7 @@ function render(view: TrackerView) {
   // Not showing, the window draws nothing (the shell lets clicks through it).
   document.body.classList.toggle("hidden", !view.shown);
   setWindowOpacity(view.windowOpacityPercent);
+  renderMapExp(view.mapExp, view.character);
   // Hidden, not greyed, while no map has a best to show; pressed while their window is open.
   openBests.hidden = !personalBests;
   openBests.setAttribute("aria-pressed", String(personalBestsOpen));
@@ -386,6 +389,7 @@ function drawPace(trace: PaceTrace | null) {
 
 // The shell sizes the window to the content, as the overlay does the panel.
 const reportHeight = heightReporter(panelEl, "page_height");
+byId("map-exp").addEventListener("toggle", reportHeight);
 // The trace and the forecast are drawn to the window's width.
 window.addEventListener("resize", () => (shown ? render(shown) : reportHeight()));
 // The height depends on the font: measure again once it has loaded.

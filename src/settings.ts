@@ -60,6 +60,37 @@ const settingsAnnounce = byId("settings-announce");
 const hotkeysUndo = byId("hotkeys-undo") as HTMLButtonElement;
 const hotkeysReset = byId("hotkeys-reset") as HTMLButtonElement;
 const dealMargin = byId("deal-margin") as HTMLInputElement;
+const cozyKey = byId("cozy-key") as HTMLInputElement;
+const cozyStatus = byId("cozy-status");
+const cozySave = byId("cozy-save") as HTMLButtonElement;
+let cozyError = false;
+async function showCozyStatus() {
+  if (cozyError || cozySave.disabled || !settings) return;
+  const status = await invoke<string>("cozy_status").catch(() => "Cozy status unavailable.");
+  if (typeof status === "string" && !cozyError && status !== cozyStatus.textContent) {
+    cozyStatus.textContent = status;
+    reportHeight();
+  }
+}
+byId("cozy-apply").addEventListener("click", () => invoke("open_cozy", { developers: true }));
+cozySave.addEventListener("click", async () => {
+  cozySave.disabled = true;
+  cozyError = false;
+  try {
+    await invoke("set_cozy_key", { key: cozyKey.value });
+    cozyKey.value = "";
+  } catch (error) {
+    cozyError = true;
+    cozyStatus.textContent = String(error);
+  } finally {
+    cozySave.disabled = false;
+    void showCozyStatus();
+  }
+});
+cozyKey.addEventListener("keydown", (e) => {
+  if (e.key === "Enter") cozySave.click();
+});
+window.setInterval(() => void showCozyStatus(), 5000);
 const grindTrackerOn = byId("grind-tracker-on") as HTMLInputElement;
 const windowOpacity = byId("window-opacity") as HTMLInputElement;
 const windowOpacityValue = byId("window-opacity-value");
@@ -88,7 +119,7 @@ let shown: SettingsPage | null = null;
 let settings: SettingsWindow | null = null;
 /** The player clicked the Deal Margin field while the game had the keyboard: once the window
  *  takes it, the keys go there. */
-let marginClicked = false;
+let clickedField: HTMLInputElement | null = null;
 
 /** A combination as read aloud or in a sentence: "Ctrl+Shift+F", or "off". */
 const spokenKeys = (binding: string) => (binding === "" ? "off" : keyLabel(binding));
@@ -243,10 +274,11 @@ function focusOn(target: string) {
 /** The window took the keyboard: the keys go to the Deal Margin field if the player clicked
  *  it, or else where they go as it opens. */
 function takeKeys(view: SettingsWindow) {
-  if (marginClicked) {
-    marginClicked = false;
-    dealMargin.focus({ preventScroll: true });
-    dealMargin.select();
+  if (clickedField) {
+    const field = clickedField;
+    clickedField = null;
+    field.focus({ preventScroll: true });
+    field.select();
   } else {
     focusOn(keyboardTarget(view));
   }
@@ -266,6 +298,11 @@ function render(page: SettingsPage) {
   document.body.classList.toggle("hidden", !view?.placement);
   const was = settings;
   settings = view;
+  if (!view) cozyKey.value = "";
+  if (!was && view) {
+    cozyError = false;
+    void showCozyStatus();
+  }
   if (view === null) return;
   // The keyboard went back to the game: a margin typed in the field is saved, or put back,
   // as leaving the field does.
@@ -333,18 +370,20 @@ dragByHandles();
 // the first Change; unless the player's click put them in the window already (the Deal
 // Margin field, say).
 window.addEventListener("focus", () => {
-  if (settings && (marginClicked || !settingsEl.contains(document.activeElement))) takeKeys(settings);
+  if (settings && (clickedField || !settingsEl.contains(document.activeElement))) takeKeys(settings);
 });
 
 settingsClose.addEventListener("click", () => invoke("act", { action: "closeSettings" }));
 // A click on the Deal Margin field while the game has the keyboard: the window takes it, so
 // the player can type the margin there.
-dealMargin.addEventListener("pointerdown", () => {
-  if (settings && !settings.takesKeyboard) {
-    marginClicked = true;
-    invoke("act", { action: "focusSettings" });
-  }
-});
+for (const field of [dealMargin, cozyKey]) {
+  field.addEventListener("pointerdown", () => {
+    if (settings && !settings.takesKeyboard) {
+      clickedField = field;
+      invoke("act", { action: "focusSettings" });
+    }
+  });
+}
 // The Deal Margin is saved once the player is done with it (Enter, or leaving the field): a
 // whole percent from 0 to 99. What isn't one goes back to the margin saved.
 dealMargin.addEventListener("change", () => {

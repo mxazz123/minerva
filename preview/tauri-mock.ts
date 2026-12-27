@@ -50,6 +50,10 @@ mockWindows(page);
 mockIPC((cmd, args) => {
   const given = (args ?? {}) as Record<string, unknown>;
   switch (cmd) {
+    case "cozy_status":
+      return "Add your key to start. Old NiaDB prices are no longer updated.";
+    case "set_cozy_key":
+      return null;
     case "page_view":
       return view();
     case "plugin:event|listen":

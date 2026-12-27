@@ -348,3 +348,9 @@ These are the Rust crates compiled into the Windows app: the dependencies of `sr
 | [zip](https://github.com/zip-rs/zip2) | 7.2.0 | MIT |
 | [zlib-rs](https://github.com/trifectatechfoundation/zlib-rs) | 0.6.8 | Zlib |
 | [zmij](https://github.com/dtolnay/zmij) | 1.0.23 | MIT |
+
+## Maple Classic Exp Overlay
+
+The local map EXP log adapts the timing, grouping and best-map filters of
+[Maple Classic Exp Overlay](https://github.com/beanguri/Maple-Classic-Exp-Overlay)
+by beanguri. See the [MIT license](licenses/Maple-Classic-Exp-Overlay.txt).

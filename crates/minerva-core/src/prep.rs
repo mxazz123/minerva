@@ -102,11 +102,11 @@ pub struct Prepared {
     /// Where the minimap window's left edge is in the image prepared: the panel's, or the
     /// bar's.
     pub left: u32,
-    /// The map line ends in a Roman numeral I, II or III, counted from the mask.
+    /// The map line ends in a Roman numeral I-III or VI-VIII, counted from the mask.
     pub numeral: Option<Numeral>,
 }
 
-/// A map line's last word made of nothing but upright strokes: "I", "II" or "III".
+/// A map line's last word ending with one to three upright strokes, optionally after V.
 /// ocrs can't read the game font's "II" and "III" (it gives an unknown glyph, or one
 /// "I"), so they are counted instead.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -114,6 +114,7 @@ pub struct Numeral {
     /// Where the word starts (canvas x).
     pub x: u32,
     pub strokes: usize,
+    pub leading_v: bool,
 }
 
 impl Rect {
@@ -284,9 +285,8 @@ fn is_colon(at: &impl Fn(u32, u32) -> f32, (x0, x1): (u32, u32), th: u32) -> boo
     x1 - x0 <= COLON_MAX_W && dots.len() == 2 && dots.iter().all(|(a, b)| b - a <= COLON_DOT_H)
 }
 
-/// The Roman numeral I, II or III ending a line (`line` in canvas coordinates; `at`
-/// gives ink by text coordinates): its last word, if every inked column of it is an
-/// upright stroke or right beside one.
+/// The Roman numeral I-III or VI-VIII ending a line (`line` in canvas coordinates; `at`
+/// gives ink by text coordinates). Check the prefix and count upright strokes.
 fn trailing_numeral(at: &impl Fn(u32, u32) -> f32, line: Rect) -> Option<Numeral> {
     let (x0, x1) = (line.x - PAD, line.x - PAD + line.w);
     let (y0, y1) = (line.y - PAD, line.y - PAD + line.h);
@@ -301,13 +301,34 @@ fn trailing_numeral(at: &impl Fn(u32, u32) -> f32, line: Rect) -> Option<Numeral
         gap == WORD_GAP
     })? + WORD_GAP;
     let word = word_start..x1;
-    let near_stroke = |x: u32| (x.saturating_sub(1)..=x + 1).any(|c| word.contains(&c) && stroke(c));
-    if !word.clone().all(|x| !inked(x) || near_stroke(x)) {
-        return None;
-    }
     let on: Vec<bool> = word.clone().map(stroke).collect();
     let strokes = ink::runs(&on, 1);
-    let fits = (1..=NUMERAL_MAX_STROKES).contains(&strokes.len())
-        && strokes.iter().all(|(a, b)| b - a <= STROKE_MAX_W);
-    fits.then_some(Numeral { x: word_start + PAD, strokes: strokes.len() })
+    let first = word_start + strokes.first()?.0;
+    if strokes.len() > NUMERAL_MAX_STROKES || strokes.iter().any(|(a, b)| b - a > STROKE_MAX_W) {
+        return None;
+    }
+    // VI to VIII: the V has two separated arms at the top converging to a
+    // narrow foot. Check the shape before counting the remaining uprights.
+    let leading_v = first - word_start > 1;
+    if leading_v {
+        let width = first - word_start;
+        if !(9..=17).contains(&width) || line.h < 10 {
+            return None;
+        }
+        let lit = |x: u32, y: u32| at(word_start + x, y) >= STROKE_INK;
+        let arms = (y0..y0 + line.h / 3).filter(|&y| {
+            (0..width / 3).any(|x| lit(x, y)) && !lit(width / 2, y)
+                && (2 * width / 3..width).any(|x| lit(x, y))
+        }).count();
+        let foot = (y0 + line.h / 2..y1).filter(|&y| {
+            lit(width / 2, y) && !(0..width / 4).any(|x| lit(x, y))
+                && !lit(width - 4, y)
+        }).count();
+        if arms < 2 || foot < 2 {
+            return None;
+        }
+    }
+    let near_stroke = |x: u32| (x.saturating_sub(1)..=x + 1).any(|c| word.contains(&c) && stroke(c));
+    (first..x1).all(|x| !inked(x) || near_stroke(x))
+        .then_some(Numeral { x: word_start + PAD, strokes: strokes.len(), leading_v })
 }

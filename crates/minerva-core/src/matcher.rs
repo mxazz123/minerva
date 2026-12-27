@@ -95,6 +95,10 @@ impl Matcher {
     /// Maps sharing one title score the same, and the first in the index stands for
     /// them all: [`Matcher::same_title_as`] gives the rest.
     pub fn snap(&self, street: &str, map: &str) -> Option<Match> {
+        // Preserve the word boundary of a counted V + uprights. Folding spaces
+        // first would let a misread final letter ("Northi VI") steal the suffix.
+        let explicit = map.split_whitespace().next_back()
+            .filter(|word| matches!(*word, "VI" | "VII" | "VIII")).map(key);
         let (street, map) = (key(street), key(map));
         let scores: Vec<f32> = self.maps.iter().map(|known| score(&street, &map, known)).collect();
         // The first of the best-scoring maps.
@@ -117,7 +121,7 @@ impl Matcher {
         if titles.len() == 1 {
             return Some(Match::Sure(Snap { index: titles[0] }));
         }
-        let read = read_numeral(&map, &self.maps[best].stem_key);
+        let read = explicit.or_else(|| read_numeral(&map, &self.maps[best].stem_key));
         let numbered = |i: usize| read.as_ref() == Some(&self.maps[i].numeral_key);
         match titles.iter().find(|&&i| numbered(i) && scores[i] >= CONFIDENT) {
             Some(&index) => Some(Match::Sure(Snap { index })),

@@ -1,6 +1,6 @@
 //! The Item Card (ADR 0010): the player hovers an item in the game and presses
 //! Ctrl+Shift+I. The shell captures the game's client area with the pointer, the Item
-//! Tooltip's name is read, and the card shows at the pointer what the game's tooltip
+//! Tooltip's name is read, and the card shows beside the game what the tooltip
 //! doesn't: what a shop pays for the item, and the market prices the player keeps for it on
 //! their Market Lines (ADR 0011), with links to its MeowDB page and to its page on
 //! maplestory.market. Failures go to the Owl Bubble.
@@ -105,13 +105,22 @@ fn press_at(minerva: &mut Minerva, pointer: ScreenPoint, name: &str) -> PanelSta
     minerva.on_item_tooltip_reading(Some(ItemTooltipReading { tooltip, pointer, at_ms: 1_000 })).clone()
 }
 
+fn assert_clear_of_tooltip(state: &PanelState, pointer: ScreenPoint, tooltip: ScreenRect) -> ScreenRect {
+    let placed = state.item_card_placement.expect("the card shows");
+    let hand = ScreenRect { x: pointer.x - 40, y: pointer.y - 40, width: 80, height: 80 };
+    assert!(GAME.contains(placed), "card {placed:?} should fit within the game");
+    assert!(!placed.overlaps(hand), "card {placed:?} overlaps the pointer {pointer:?}");
+    assert!(!placed.overlaps(tooltip), "card {placed:?} overlaps the tooltip {tooltip:?}");
+    placed
+}
+
 #[test]
-fn the_card_shows_with_its_corner_just_below_and_right_of_the_pointer() {
+fn the_card_opens_with_clearance_from_the_pointer_and_the_tooltip_body() {
     let mut minerva = started();
 
     let state = press_over(&mut minerva, "Bronze Ore", 1_000);
 
-    assert_eq!(state.item_card_placement, Some(ScreenRect { x: 1008, y: 588, width: 300, height: 160 }));
+    assert_clear_of_tooltip(&state, POINTER, ScreenRect { width: 400, height: 450, ..NAME });
 }
 
 #[test]
@@ -120,51 +129,54 @@ fn by_the_game_windows_right_edge_the_card_goes_left_of_the_pointer() {
 
     let state = press_at(&mut minerva, ScreenPoint { x: 2600, y: 580 }, "Bronze Ore");
 
-    assert_eq!(state.item_card_placement, Some(ScreenRect { x: 2292, y: 588, width: 300, height: 160 }));
+    let placed = assert_clear_of_tooltip(&state, ScreenPoint { x: 2600, y: 580 }, ScreenRect { x: 2600, y: 600, ..NAME });
+    assert!(placed.right() <= 2560);
 }
 
 #[test]
-fn by_the_game_windows_bottom_edge_the_card_goes_above_the_pointer() {
+fn by_the_game_windows_bottom_edge_the_card_fits_clear_of_the_pointer() {
     let mut minerva = started();
 
     let state = press_at(&mut minerva, ScreenPoint { x: 1000, y: 1200 }, "Bronze Ore");
 
-    assert_eq!(state.item_card_placement, Some(ScreenRect { x: 1008, y: 1032, width: 300, height: 160 }));
+    assert_clear_of_tooltip(&state, ScreenPoint { x: 1000, y: 1200 }, ScreenRect { x: 1000, y: 1220, ..NAME });
 }
 
 #[test]
-fn the_card_goes_to_the_pointers_other_side_rather_than_cover_the_exp_figures() {
+fn the_card_keeps_clear_of_the_exp_figures() {
     let mut minerva = started();
     common::found_exp_figures(&mut minerva, EXP_FIGURES);
     assert_eq!(minerva.panel_state().exp_figures.and_then(|figures| figures.last_found), Some(EXP_FIGURES));
 
     let state = press_at(&mut minerva, ScreenPoint { x: 1800, y: 1100 }, "Bronze Ore");
 
-    assert_eq!(state.item_card_placement, Some(ScreenRect { x: 1492, y: 1108, width: 300, height: 160 }));
+    let placed = assert_clear_of_tooltip(&state, ScreenPoint { x: 1800, y: 1100 }, ScreenRect { x: 1800, y: 1120, ..NAME });
+    assert!(!placed.overlaps(EXP_FIGURES));
 }
 
 #[test]
-fn with_no_side_of_the_pointer_clear_of_the_minimap_title_the_card_moves_below_it() {
+fn the_card_keeps_clear_of_the_minimap_title() {
     let mut minerva = started();
 
-    // Right of the pointer covers the title; left and above leave the game window.
     let state = press_at(&mut minerva, ScreenPoint { x: 1000, y: 130 }, "Bronze Ore");
 
-    assert_eq!(state.item_card_placement, Some(ScreenRect { x: 1008, y: 206, width: 300, height: 160 }));
+    let placed = assert_clear_of_tooltip(&state, ScreenPoint { x: 1000, y: 130 }, ScreenRect { x: 1000, y: 150, ..NAME });
+    assert!(!placed.overlaps(TITLE_FOUND_AT));
 }
 
 #[test]
 fn the_card_hides_while_another_app_is_in_front_and_shows_again_with_the_game() {
     let mut minerva = started();
     minerva.on_foreground(Foreground::Game);
-    press_over(&mut minerva, "Bronze Ore", 1_000);
+    let before = press_over(&mut minerva, "Bronze Ore", 1_000).item_card_placement;
 
     let state = minerva.on_foreground(Foreground::OtherApp).clone();
     assert_eq!(state.item_card_placement, None);
     assert!(state.item_card.is_some(), "it is still the card the player opened");
 
     let state = minerva.on_foreground(Foreground::Game).clone();
-    assert_eq!(state.item_card_placement, Some(ScreenRect { x: 1008, y: 588, width: 300, height: 160 }));
+    assert!(before.is_some());
+    assert_eq!(state.item_card_placement, before);
 }
 
 #[test]
@@ -372,7 +384,7 @@ fn pressing_over_another_item_shows_its_card_in_place_of_the_last() {
     let second = state.item_card.as_ref().expect("a card");
     assert_eq!(card(&state).map(|card| card.name), Some("Red Potion".into()));
     assert_ne!(second.card, first.card, "a new card");
-    assert_eq!(state.item_card_placement, Some(ScreenRect { x: 1208, y: 708, width: 300, height: 160 }));
+    assert_clear_of_tooltip(&state, ScreenPoint { x: 1200, y: 700 }, ScreenRect { x: 1200, y: 720, ..NAME });
 }
 
 #[test]
@@ -855,14 +867,14 @@ fn a_dragged_card_moves_with_the_game_window() {
 }
 
 #[test]
-fn the_next_card_opens_at_the_pointer_again() {
+fn the_next_card_opens_away_from_the_pointer_again() {
     let mut minerva = started();
     press_over(&mut minerva, "Bronze Ore", 1_000);
     minerva.act(Action::ItemCardMoved { x: 1500, y: 300 });
 
     let state = press_over(&mut minerva, "Red Potion", 2_000);
 
-    assert_eq!(state.item_card_placement, Some(ScreenRect { x: 1008, y: 588, width: 300, height: 160 }));
+    assert_clear_of_tooltip(&state, POINTER, NAME);
 }
 
 /// The Market Lines on the card showing, each as its name and the mesos on it.

@@ -183,8 +183,9 @@ const TILE_H_AT_SAMPLES: f32 = 20.0;
 const BOX_H: f32 = 47.0;
 /// The box around the tiles is this far from them at least: what is checked for its grey.
 const BOX_MARGIN: u32 = 2;
-/// Darker than this, a pixel by the box is its fringe, whatever its hue.
-const BOX_FRINGE: u8 = 40;
+/// A dark fringe around the level tiles, including the tinted edges left by resampling at
+/// fractional UI sizes. The pointer's near-black outline is still excluded.
+const BOX_FRINGE: u8 = 44;
 /// The box ends this far right of the last tile at most (about 18 px for two digits).
 const BOX_REACH: u32 = 48;
 /// The text starts this far right of the box, and the bar's next part (HP) this far.
