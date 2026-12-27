@@ -25,7 +25,6 @@ followView<Icon[]>("buff-alerts-state", "page_view", (icons) => {
     const x = i * stride;
     const pixels = Uint8ClampedArray.from(atob(rgba), (c) => c.charCodeAt(0));
     tile.getContext("2d")!.putImageData(new ImageData(pixels, side, side), 0, 0);
-    ctx.drawImage(tile, x, 0, size, size);
     // Keep the game's original numerals. Only the unnumbered blinking
     // icon needs an extra timer, with an outline and no background fill.
     const urgent = seconds === null || seconds < 5;
@@ -33,6 +32,12 @@ followView<Icon[]>("buff-alerts-state", "page_view", (icons) => {
     ctx.lineWidth = Math.max(2, size / 32);
     ctx.beginPath();
     ctx.roundRect(x + ctx.lineWidth, ctx.lineWidth, size - ctx.lineWidth * 2, size - ctx.lineWidth * 2, size * 0.1);
+    // Clip each captured square to its own border. Leave the corners
+    // transparent so they show the game underneath the reminder.
+    ctx.save();
+    ctx.clip();
+    ctx.drawImage(tile, x, 0, size, size);
+    ctx.restore();
     ctx.stroke();
     if (seconds !== null && seconds >= 5) return;
     const text = String(seconds ?? "!");

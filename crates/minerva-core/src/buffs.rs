@@ -2,6 +2,8 @@
 //! counter and the map behind an empty slot must never start a countdown.
 use crate::Frame;
 
+const REMIND_AT_SECONDS: u8 = 30;
+
 // Row-major 7 by 10 occupancy of the yellow strokes, sampled from 10..19.
 // Single digits and the tens column sit on slightly different pixel boundaries.
 const DIGITS: [u128; 10] = [
@@ -256,7 +258,7 @@ impl BuffReader {
                 .filter(|(diff, _)| *diff <= 52)
                 .map(|(_, index)| previous.swap_remove(index));
             match (seconds, matched) {
-                (Some(20..), _) => {}
+                (Some(n), _) if n > REMIND_AT_SECONDS => {}
                 (Some(n), Some(mut t)) if n <= t.last && t.last - n <= 2 => {
                     // Keep the game’s own transparent timer until it disappears.
                     if t.last != n || t.flashing {
@@ -329,9 +331,15 @@ mod tests {
             }
             let mut draw = |digit: usize, x0: usize| {
                 let scale = if digit == 1 { 1 } else { 2 };
+                // Restore the right and bottom tips lost when sampling the 4.
+                let glyph = if digit == 4 {
+                    DIGITS[4] | (1 << 21) | 2
+                } else {
+                    DIGITS[digit]
+                };
                 for j in 0..10 {
                     for i in 0..7 {
-                        if DIGITS[digit] & (1 << (69 - j * 7 - i)) != 0 {
+                        if glyph & (1 << (69 - j * 7 - i)) != 0 {
                             for x in 0..scale {
                                 for y in 0..2 {
                                     paint(x0 + i * scale + x, 22 + j * 2 + y, [255, 220, 0, 255]);
@@ -357,15 +365,18 @@ mod tests {
     }
 
     #[test]
-    fn starts_only_after_two_low_reads_and_cancels_on_refresh() {
+    fn starts_at_thirty_after_two_reads_and_cancels_on_refresh() {
         let mut reader = BuffReader::default();
-        for (time, n) in [(0, 20), (250, 20), (500, 19)] {
+        for (time, n) in [(0, 31), (250, 31), (500, 30)] {
             assert!(reader.read(&frame(time, &[(60, n)]), 64).is_empty());
         }
-        let alerts = reader.read(&frame(750, &[(60, 19)]), 64);
-        assert_eq!(alerts.len(), 1);
-        assert_eq!(alerts[0].seconds, Some(19));
-        assert!(reader.read(&frame(1000, &[(60, 20)]), 64).is_empty());
+        for n in (5..=30).rev() {
+            let time = 750 + u64::from(30 - n) * 500;
+            let alerts = reader.read(&frame(time, &[(60, n)]), 64);
+            assert_eq!(alerts.len(), 1, "at {n} seconds");
+            assert_eq!(alerts[0].seconds, Some(n));
+        }
+        assert!(reader.read(&frame(13500, &[(60, 31)]), 64).is_empty());
     }
 
     #[test]
