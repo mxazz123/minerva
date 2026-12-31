@@ -4,6 +4,32 @@ use minerva_core::bug_report::{self, Event};
 use minerva_core::{Action, Foreground, Minerva, ScreenRect, StatusBarReading};
 use minerva_core::{PickupLine, PickupLogCapture, PickupLogReading, PickupLogSeen, ReportAbout, ScreenPoint};
 
+#[test]
+fn a_1440p_pickup_over_foliage_counts_one_item_and_88_mesos_once() {
+    let mut reader = minerva_core::PickupLogReader::bundled();
+    let mut amounts = Vec::new();
+    let mut items = 0;
+    for path in common::pngs_in(common::samples_in("pickup-log-1440p")) {
+        let at_ms = path.file_stem().unwrap().to_str().unwrap().parse().unwrap();
+        let mut band = image::RgbaImage::new(480, 576);
+        image::imageops::replace(&mut band, &image::open(path).unwrap().into_rgba8(), 0, 124);
+        let reading = reader.read(&PickupLogCapture {
+            frame: common::frame(&band, at_ms),
+            origin: ScreenPoint { x: 0, y: 0 },
+            ui_size: 1.2,
+        });
+        for line in reading.arrived {
+            match line {
+                PickupLine::Mesos { amount } => amounts.push(amount),
+                PickupLine::Item { quantity, .. } => items += quantity,
+                _ => {}
+            }
+        }
+    }
+    assert_eq!(amounts, [88]);
+    assert_eq!(items, 1);
+}
+
 fn character(minerva: &mut Minerva, size: f32) {
     let mut reading = common::status_bar_reading(Some("Egbert"), 100);
     let bar = reading.bar.as_mut().unwrap();

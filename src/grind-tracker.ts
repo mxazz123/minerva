@@ -44,7 +44,6 @@ const sessionPercent = byId("session-percent");
 const bestRow = byId("best-row");
 const bestExp = byId("best-exp");
 const bestLink = document.querySelector<HTMLButtonElement>("#best-row .best-link")!;
-const mesoTotal = byId("meso-total");
 const mesoRate = byId("meso-rate");
 const pickupCovered = byId("tracking-pickup-covered");
 const bestParty = byId("best-party");
@@ -97,21 +96,19 @@ function noTimeToLevel(rolling: ExpRate | null) {
   return "not yet";
 }
 
-/** The Loot section, once the Session has started: collapsed, its totals on the header ("1,593+
- *  mesos 28+ items", a part left out while it is none); open, "(Estimate)" by the label, the
- *  Mesos row, then every Item with its count, the most picked up first, in a list that scrolls. */
+/** Keep both Session totals visible even while looking at the breakdown. */
 function renderLoot(l: Loot, open: boolean, started: boolean) {
   loot.hidden = !started;
   lootHead.setAttribute("aria-expanded", String(open));
   loot.classList.toggle("open", open);
   lootBody.hidden = !open;
-  const totals = [total(l.mesos, "meso"), total(l.itemsTotal, "item")].filter((part) => part !== null);
-  lootCount.replaceChildren(...(open ? [] : totals.flatMap((part, i) => (i === 0 ? [part] : [" ", part]))));
-  mesoTotal.textContent = whole(l.mesos);
+  lootCount.replaceChildren(total(l.mesos, l.mesos === 1 ? "meso" : "mesos"), total(l.itemsTotal, l.itemsTotal === 1 ? "item" : "items"));
   mesoRate.textContent = l.mesosPerHour === null ? "–" : rate(l.mesosPerHour);
-  lootItems.hidden = l.items.length === 0;
+  const unnamed = l.itemsTotal - l.items.reduce((sum, item) => sum + item.count, 0);
+  const items = unnamed > 0 ? [...l.items, { name: "Unidentified", count: unnamed }] : l.items;
+  lootItems.hidden = items.length === 0;
   lootItems.replaceChildren(
-    ...l.items.map((item) => {
+    ...items.map((item) => {
       const row = document.createElement("li");
       row.append(span("name", item.name), span("tally", whole(item.count)));
       return row;
@@ -119,14 +116,9 @@ function renderLoot(l: Loot, open: boolean, started: boolean) {
   );
 }
 
-/** One of the Loot header's totals: its figure in Panel Ink, then its word as the label's; none
- *  while it is zero. */
 function total(n: number, word: string) {
-  if (n === 0) return null;
   const part = document.createElement("span");
-  // "+", in the words' weight: the header has no "(Estimate)", and the Pickup Log can miss a
-  // pickup but never adds one, so the player picked up at least the figure, possibly more.
-  part.append(span("figure", whole(n)), `+ ${word}${n === 1 ? "" : "s"}`);
+  part.append(span("figure", whole(n)), ` ${word}`);
   return part;
 }
 

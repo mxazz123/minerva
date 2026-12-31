@@ -60,6 +60,13 @@ else, and a `no-log--` one finds none (`tests/pickup_log_samples.rs`). The only 
 maintainer's own Character's, `Egbert`; a fragment of another name above it in `log--238612` is
 painted over.
 
+## `pickup-log-1440p`
+
+Six frames of the Pickup Log at 120% UI size, named by capture time in milliseconds.
+Place the 480×192 crop at (0, 124) in the 480×576 band. The first frame is the baseline.
+One Glowing Mushr... x1 line arrives, then 88 mesos against moving leaves. The following
+frames repeat those lines while they fade.
+
 ## `pickup-log-720p`
 
 Short sequences of 10 Hz crops of the Pickup Log at a UI Size of about 0.64 of the samples' (a

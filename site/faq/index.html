@@ -884,13 +884,11 @@
                     Grind Tracker is on and the game is in front.
                   </p>
                   <p>
-                    The items you pick up come from the same lines ("Orange Mushroom Cap x26 earned. (Etc)"), counted by
-                    name. While Loot is closed, the <strong>Loot</strong> header shows the Session's totals ("Loot 1,593+
-                    mesos 28+ items"). The "+" means you picked up at least that much, maybe more. Click Loot to open it.
-                    It shows the mesos and mesos per hour, then a short scrolling list of every item you've picked up,
-                    most first, each with its count. Loot stays open or closed as you left it, even after you restart
-                    Minerva. A reset or a character switch clears the items along with the mesos. Items have no per-hour
-                    figure.
+                    The item count adds up quantities. “Orange Mushroom Cap x26 earned. (Etc)” counts as 26 items.
+                    The <strong>Loot</strong> header shows both Session totals, for example “Loot 1,593 mesos 28 items”.
+                    The next line shows your average in mesos/h. It displays a dash until the Session has active time.
+                    Click Loot to see item counts, highest first. Both lines stay visible when the list is closed.
+                    Minerva remembers whether you left the list open. A reset or a character switch clears both totals.
                   </p>
                   <p>
                     Minerva names each item from the game's item list. When the game cuts a long name short ("Arrows for
@@ -901,16 +899,14 @@
                     Some letters in the game's font get misread in the same few ways again and again: a D comes out as
                     "Ci", a B as "El". So when a name is only those slips away from an item in the line's tab, and is
                     clearly nearer that item than any other, Minerva counts it as that item. Now and then this puts a
-                    line under the wrong one of two items with similar names, so one item's count may be a little high,
-                    though the total never is. Minerva only counts real items. A name that matches nothing in the item
-                    list isn't counted. That way a misreading never shows up as an item. A new item the list doesn't
-                    have yet isn't counted either, until the list adds it.
+                    line under the wrong one of two items with similar names. If Minerva can read the quantity but
+                    cannot match a name, it includes that quantity in the total and lists it under “Unidentified”.
                   </p>
                   <p>
-                    The figures can be low, never high. Minerva doesn't count a line it isn't sure of, such as one a
+                    Reading the log can miss or misread a line, especially one a
                     monster or a skill effect covered, or one of more lines at once than the log can show. Mesos and items
                     you pick up before your first EXP of the Session aren't counted either. If one of Minerva's own
-                    windows sits over the log for a few seconds, the Grind Tracker says "The Pickup Log is covered". Move the
+                    windows sits over the log for a few seconds, the Grind Tracker warns you. Move the
                     window and the count carries on.
                   </p>
                 </details>

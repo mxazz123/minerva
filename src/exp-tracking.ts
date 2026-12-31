@@ -53,8 +53,7 @@ export type ExpTracking = {
   expSplit: ExpSplit | null;
 };
 
-/** Mirror of `minerva_core::Loot`: read from the Pickup Log, so possibly fewer than were
- *  picked up, never more. */
+/** Mirror of `minerva_core::Loot`. Obscured lines can affect the totals. */
 export type Loot = {
   /** The Session's mesos, as they arrive. */
   mesos: number;
@@ -63,7 +62,7 @@ export type Loot = {
   mesosPerHour: number | null;
   /** The Items picked up, the most picked up first. */
   items: LootItem[];
-  /** How many Items in all: the Loot header's count while it is collapsed. */
+  /** Picked-up units including stacks without a matching catalogue name. */
   itemsTotal: number;
 };
 

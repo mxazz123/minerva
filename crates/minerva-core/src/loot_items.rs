@@ -6,7 +6,7 @@
 //! as OSMS spells it. A name the game cut short (`Arrows for Cros...`) is matched by what it
 //! starts with, its tab narrowing the choice; if it still starts more than one Item's name it
 //! is tallied as the game shows it. A name that matches no Item (a misread, or an Item newer
-//! than OSMS's files) is never tallied: Loot holds only real Items (#223). A name the whole set can't place
+//! than OSMS's files) contributes its quantity only, never a guessed name. A name the whole set can't place
 //! is matched within its tab by the recogniser's usual slips on this font ([`crate::pickup_slips`]),
 //! so a single Item's count may now and then be a little high, the total never.
 
@@ -36,6 +36,7 @@ pub(crate) enum Named {
 /// Name an Item line `name` (without the "..." if `cut_short`), picked up into `tab`, from
 /// `items`; with none loaded, no name matches.
 pub(crate) fn name(items: Option<&ItemSet>, name: &str, cut_short: bool, tab: &str) -> Named {
+    if name.is_empty() { return Named::Unmatched(String::new()); }
     // The game's "..." read as ".." or ".:" (the Bug Report of 0.15.0, 2026-10-27 18:29): still a
     // name cut short. No Item's name ends in two such marks.
     let marks = name.trim_end().chars().rev().take_while(|c| matches!(c, '.' | ':' | ',' | ';' | '…')).count();
@@ -78,6 +79,7 @@ pub(crate) fn name(items: Option<&ItemSet>, name: &str, cut_short: bool, tab: &s
 /// were known ([`ItemSet::named_in_tab_plain`]): the Item it names, if any. The Bug Report probe
 /// compares it with [`name`].
 pub(crate) fn name_plain(items: &ItemSet, name: &str, tab: &str) -> Option<String> {
+    if name.is_empty() { return None; }
     let tab = InventoryTab::named_like(tab);
     if let Some(item) = in_its_tab(items, name, tab) {
         return Some(item.to_string());
@@ -106,6 +108,7 @@ struct Unmatched {
 /// The Items picked up in a Session.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct ItemTally {
+    total: u64,
     counts: Vec<LootItem>,
     unmatched: Vec<Unmatched>,
 }
@@ -115,6 +118,8 @@ impl ItemTally {
     /// the matching couldn't settle.
     pub fn add(&mut self, named: Named, quantity: u32, notes: &mut Vec<Note>) {
         let quantity = u64::from(quantity);
+        // A readable stack size does not depend on the item catalogue being loaded.
+        self.total = self.total.saturating_add(quantity);
         match named {
             Named::Item(name) => self.count(name, quantity),
             Named::CutShort(name) => {
@@ -152,6 +157,6 @@ impl ItemTally {
 
     /// How many Items in all, whichever they are.
     pub fn total(&self) -> u64 {
-        self.counts.iter().fold(0, |sum, item| sum.saturating_add(item.count))
+        self.total
     }
 }

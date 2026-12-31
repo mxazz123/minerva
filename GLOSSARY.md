@@ -293,9 +293,9 @@ The in-game currency; the game itself says "mesos".
 _Avoid_: miso, gold, money
 
 **Loot**:
-The mesos and Items the Pickup Log says the player picked up in a Session, each Item tallied by name. Read from the
-Pickup Log, it may be less than was picked up, never more (ADR 0026). The Grind Tracker shows it as a collapsible
-section.
+The Session's mesos and Item quantities read from the Pickup Log (ADR 0026). The Grind Tracker
+shows both totals and the average mesos per active hour. Expand Loot for counts by name,
+including Unidentified for unknown names.
 _Avoid_: pickups, drops, haul
 
 **Map Loot**:

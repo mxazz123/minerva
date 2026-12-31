@@ -316,6 +316,8 @@ struct Stack {
 }
 
 struct Row {
+    native: Option<NativeLoot>,
+    strokes: Vec<u64>,
     ink: GrayImage,
     contrast: Vec<f32>,
     /// Each pixel's own brightness, shadow left out: a background or shadow change moves
@@ -416,8 +418,20 @@ impl PickupLogReader {
         let at = AtSamplesSize::new(&cropped, layout.size);
         let right = ((layout.right - crop_x) as f32 / layout.size).round() as u32;
         let bottom = ((layout.bottom - crop_y) as f32 / layout.size).round() as u32;
+        // At 120% the game rounds each line to 26 px. Sampling the whole
+        // stack at once can turn an 8 into a 3. Snap only when the detected
+        // parenthesis agrees with the measured 1440p HUD within a few pixels.
+        let native_right = img.width().saturating_sub(14);
+        let native_top = img.height().saturating_sub(304);
+        let native = (layout.size - 1.2).abs() < 0.001 && native_top > 0
+            && layout.right.abs_diff(native_right) <= 2
+            && layout.bottom.abs_diff(native_top + 19) <= 4;
         let rows = (0..ROWS)
             .map(|slot| {
+                if native {
+                    let top = native_top as i32 - 26 * (ROWS - 1 - slot) as i32;
+                    return read_row_at(&img, native_right, top, 372);
+                }
                 let top = bottom as i32 - ROW_PITCH as i32 * (ROWS - 1 - slot) as i32 - (TEXT_HEIGHT - 1) as i32;
                 read_row(&at.img, right, top)
             })
@@ -527,6 +541,25 @@ impl PickupLogReader {
     /// another way, and with it cut at a threshold) and counts only when all three parse and agree
     /// on its kind and figures, else it is unread: fewer, never another.
     fn read_rows(&mut self, new: &[&Row], at_samples_size: bool) -> Vec<Option<PickupLine>> {
+        if new.iter().any(|row| row.native.is_some()) {
+            let other: Vec<_> = new.iter().copied().filter(|r| matches!(r.native, None | Some(NativeLoot::Single(_)))).collect();
+            let mut parsed = self.read_text(&other, at_samples_size).into_iter();
+            return new.iter().map(|row| match row.native {
+                Some(NativeLoot::Mesos(n)) => Some(PickupLine::Mesos { amount: n }),
+                Some(NativeLoot::ObscuredAmount) => None,
+                Some(NativeLoot::Single(tab)) => match parsed.next().flatten() {
+                    Some(item @ PickupLine::Item { quantity: 1, .. }) => Some(item),
+                    None => Some(PickupLine::Item { name: String::new(), quantity: 1, tab: tab.into(), cut_short: false }),
+                    _ => None,
+                },
+                None => parsed.next().flatten(),
+            }).collect();
+        }
+        self.read_text(new, at_samples_size)
+    }
+
+    fn read_text(&mut self, new: &[&Row], at_samples_size: bool) -> Vec<Option<PickupLine>> {
+        if new.is_empty() { return vec![]; }
         let inks = new.iter().map(|r| r.ink.clone()).collect::<Vec<_>>();
         let texts = self.read.read(&self.recogniser, &inks, 3);
         let first: Vec<Option<PickupLine>> = new.iter().zip(texts).map(|(r, t)| t.and_then(|t| parse(&t, r.yellow, !at_samples_size))).collect();
@@ -765,11 +798,17 @@ fn shadow_contrast(img: &RgbImage, x: u32, y: u32, distance: u32) -> (f32, bool)
 }
 
 fn read_row(img: &RgbImage, right: u32, top: i32) -> Option<Row> {
+    read_row_at(img, right, top, TEXT_LEFT)
+}
+
+fn read_row_at(img: &RgbImage, right: u32, top: i32, text_left: u32) -> Option<Row> {
     if top < 1 || top as u32 + TEXT_HEIGHT + 1 >= img.height() || right < 100 || right + AREA_RIGHT >= img.width() {
         return None;
     }
-    let left = right.saturating_sub(TEXT_LEFT);
+    let left = right.saturating_sub(text_left);
     let width = right - left + 1;
+    let large = text_left > TEXT_LEFT;
+    let mut strokes = if large { vec![0u64; (width * TEXT_HEIGHT).div_ceil(64) as usize] } else { vec![] };
     let mut contrast = Vec::with_capacity(width as usize * TEXT_HEIGHT as usize);
     let mut strong = 0;
     let mut yellow = 0;
@@ -789,6 +828,10 @@ fn read_row(img: &RgbImage, right: u32, top: i32) -> Option<Row> {
                 }
             }
             let [r, g, b] = img.get_pixel(x, y).0;
+            if large && r.min(g) > 145 && r.abs_diff(g) < 40 && (r.abs_diff(b) < 42 || b < 80) && e > 45.0 {
+                let pos = contrast.len() - 1;
+                strokes[pos / 64] |= 1 << (pos % 64);
+            }
             if r.min(g) > 160 && (r.abs_diff(b) < 35 || b < 90) && e > 80.0 {
                 shape.push(contrast.len() - 1);
             }
@@ -808,7 +851,7 @@ fn read_row(img: &RgbImage, right: u32, top: i32) -> Option<Row> {
         .map(|x| {
             (top as u32..top as u32 + TEXT_HEIGHT).any(|y| {
                 let [r, g, b] = img.get_pixel(x, y).0;
-                r.min(g) > 180 && (r.abs_diff(b) < 35 || b < 90) && shadow_contrast(img, x, y, 2).0 > 65.0
+                r.min(g) > (if large { 145 } else { 180 }) && (r.abs_diff(b) < 35 || b < 90) && shadow_contrast(img, x, y, 2).0 > 65.0
             })
         })
         .collect::<Vec<_>>();
@@ -826,12 +869,89 @@ fn read_row(img: &RgbImage, right: u32, top: i32) -> Option<Row> {
         let shadow = shadow_contrast(img, x, y, 1).0.max(shadow_contrast(img, x, y, 2).0);
         ((shadow - INK_SHADOW_FLOOR) / INK_SHADOW_SPAN).clamp(0.0, 1.0) * ((r.min(g) as f32 - 60.0) / 170.0).clamp(0.0, 1.0)
     });
-    Some(Row { ink, contrast, fill, shape, yellow: yellow * 2 > strong, readable, fresh })
+    let native = if large && readable { native_loot(img, right, top as u32) } else { None };
+    Some(Row { native, strokes, ink, contrast, fill, shape, yellow: yellow * 2 > strong, readable, fresh })
+}
+
+#[derive(Clone, Copy)]
+enum NativeLoot {
+    Mesos(u64),
+    ObscuredAmount,
+    Single(&'static str),
+}
+
+// The 26 px log has a fixed right margin, glyph spacing and font. Compare
+// white strokes on the original pixels, before resizing for the OCR model.
+// An unfamiliar suffix, stack size or amount still goes through normal OCR.
+fn native_loot(img: &RgbImage, right: u32, top: u32) -> Option<NativeLoot> {
+    if right < 174 { return None; }
+    let mask = |back: u32, width: u32, cols: u32, rows: u32| {
+        let mut bits = 0u128;
+        for j in 0..rows {
+            for i in 0..cols {
+                let x = right - back + (2 * i + 1) * width / (2 * cols);
+                let y = top + (2 * j + 1) * TEXT_HEIGHT / (2 * rows);
+                let [r, g, b] = img.get_pixel(x, y).0;
+                let min = r.min(g).min(b);
+                bits = bits * 2 + u128::from(min >= 115 && r.max(g).max(b) - min < 42);
+            }
+        }
+        bits
+    };
+    // Match both "gained mesos" and "(+" before reading the two digits.
+    if (mask(169, 110, 21, 6) ^ 0x1411290c6620437182180858d2b).count_ones() <= 13
+        && (mask(50, 18, 9, 12) ^ 0x2010080844323d08804020080).count_ones() <= 12
+    {
+        return Some(match (pickup_digit(mask(29, 9, 9, 13)), pickup_digit(mask(16, 9, 9, 13))) {
+            (Some(tens), Some(units)) if tens != 0 => NativeLoot::Mesos(tens * 10 + units),
+            _ => NativeLoot::ObscuredAmount,
+        });
+    }
+    // Only use the explicit x1 mark alongside its own "earned. (tab)".
+    let suffix = mask(126, 127, 21, 6);
+    for (tab, offset, mark, text) in [
+        ("Etc", 159, 0x10192c9231188c462311892490u128, 0x634d44b1c0100e00c07000978433u128),
+        ("Use", 171, 0x10080d0a05289444221289442281, 0x1101559916044730221981119c5952),
+    ] {
+        if (suffix ^ text).count_ones() <= 13 && (mask(offset, 21, 9, 13) ^ mark).count_ones() <= 9 {
+            return Some(NativeLoot::Single(tab));
+        }
+    }
+    None
+}
+
+// Row-major 9 by 13 samples of 0 through 9. Reject close calls as well
+// as distant matches, especially when a leaf obscures one side of an 8.
+fn pickup_digit(bits: u128) -> Option<u64> {
+    const DIGITS: [u128; 10] = [
+        0x7c7f60f0783c1e0f0783c1e0dfe7e, 0x80e030180c06030180c0603018,
+        0x7c7f60c0603038381c1c1c1c3ffff, 0x7c3f60c0603018783e0301c0dfc7c,
+        0x4070783c1e331998dffff8380c04, 0x7f3f9830180ff60c060100805f87c,
+        0x7c7f6070180fff8f8783c1e0cfc7c, 0xffff810080408040200030180c040,
+        0x7c3f60f0783c19f9ff83c1e0dfc7c, 0x7c7f60f0783c1e3f7e7301e0dfc7c,
+    ];
+    let mut scores = std::array::from_fn::<_, 10, _>(|i| ((bits ^ DIGITS[i]).count_ones(), i));
+    scores.sort_unstable();
+    let (distance, digit) = scores[0];
+    (distance <= 20 && scores[1].0 >= distance + 4).then_some(digit as u64)
 }
 
 fn rows_match(old: &Row, new: &Row, tie_break: bool, blurred: bool) -> bool {
     if tie_break && old.yellow != new.yellow && old.fresh && new.fresh {
         return false;
+    }
+    if !old.strokes.is_empty() && old.strokes.len() == new.strokes.len() {
+        if let (Some(NativeLoot::Mesos(a)), Some(NativeLoot::Mesos(b))) = (old.native, new.native)
+            && a != b { return false; }
+        let (mut a, mut b, mut overlap) = (0, 0, 0);
+        for (&x, &y) in old.strokes.iter().zip(&new.strokes) {
+            a += x.count_ones();
+            b += y.count_ones();
+            overlap += (x & y).count_ones();
+        }
+        if overlap >= 90 && overlap * 100 >= a.min(b) * 75 && overlap * 100 >= a.max(b) * 48 {
+            return !tie_break || b * 10 <= a * 14;
+        }
     }
     let points =
         old.shape.iter().filter_map(|&i| (old.contrast[i] > 20.0).then_some((&old.contrast[i], &new.contrast[i]))).collect::<Vec<_>>();
@@ -971,7 +1091,9 @@ fn vote(reads: &[Option<PickupLine>]) -> PickupLine {
     let (Some(group), None) = (winners.next(), winners.next()) else { return PickupLine::Unreadable };
     let mut named = group[0];
     for read in &group {
-        if group.iter().filter(|a| *a == read).count() > group.iter().filter(|a| **a == named).count() {
+        if matches!(read, PickupLine::Item { name, .. } if name.is_empty()) { continue; }
+        if matches!(named, PickupLine::Item { name, .. } if name.is_empty())
+            || group.iter().filter(|a| *a == read).count() > group.iter().filter(|a| **a == named).count() {
             named = read;
         }
     }

@@ -1011,11 +1011,10 @@ figures and gauge (6px between notes). Figures padding 4px 8px 6px 9px, rows 3px
   when a best exists; no row without one, without a Map Summary or while Candidates await a choice. A this-Visit best
   uses the Visit best label. A new-best star follows Last 5 min, its slot reserved while absent so figures never shift.
   Rates use three significant figures. Then a wrapping 12px Panel Ink Steel death-summary line. Below them, so the EXP
-  figures stay together, once the Session has started, the Loot section:
-  the header's small chevron, Loot as a quiet Portal Blue link underlined on hover, and while folded, totals
-  in 13px bold Panel Ink with + in the label's weight and 12px Panel Ink Steel units, separated by spaces, no middot.
-  The chevron turns down when open; totals leave the header and Estimate follows in Panel Ink Slate. Indent the mesos
-  row and item list under the chevron. Mesos use the rates' grid: label, total, hourly rate and /h; Items have no rate.
+  figures stay together, show Loot once the Session has started. Its header has a small chevron and both Session
+  totals, including zero, in mesos and items. Place Average and the rate in mesos/h on the second line, aligned
+  with Loot. Use a dash until the Session has active time. Keep both lines visible when the list opens.
+  The chevron turns down when open. Indent the Pickup Log reminder and item list under the chevron.
   Item names truncate, tallies right-align in 13px bold; the list scrolls after five rows with the window's scrollbar.
   A covered Pickup Log gets a quiet final note, never the problem palette. Warming EXP figures alone drop to Light;
   Best and Loot stay bold. Paused or unreadable figures stay bold. Pickup rules: ADR 0026.

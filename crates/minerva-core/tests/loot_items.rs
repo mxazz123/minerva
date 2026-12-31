@@ -184,16 +184,16 @@ fn a_name_cut_short_in_a_tab_nothing_starting_so_is_filed_under_matches_no_item(
 }
 
 #[test]
-fn a_name_matching_no_item_is_never_tallied_however_often_it_is_read() {
+fn unrecognised_names_count_towards_the_total_but_not_the_named_breakdown() {
     let mut minerva = started(world());
 
-    // A misread, or an Item newer than OSMS's files: Loot counts only real Items.
+    // Only the last pickup can be named. All four quantities are known.
     picked_up(&mut minerva, 11 * S, vec![item("Zorg Dung", 3, "Etc"), item("Zorg Dung", 1, "Etc")]);
     let state = picked_up(&mut minerva, 12 * S, vec![item("Zorg Dung", 2, "Etc"), item("Red Potion", 1, "Use")]);
 
     let loot = state.exp_tracking.loot;
     assert_eq!(loot.items, vec![tally("Red Potion", 1)]);
-    assert_eq!(loot.items_total, 1);
+    assert_eq!(loot.items_total, 7);
 }
 
 #[test]
@@ -205,6 +205,7 @@ fn without_item_files_no_name_is_tallied() {
     let state = picked_up(&mut minerva, 12 * S, vec![item("Red Potion", 1, "Use")]);
 
     assert!(state.exp_tracking.loot.items.is_empty());
+    assert_eq!(state.exp_tracking.loot.items_total, 2);
 }
 
 #[test]
@@ -235,6 +236,7 @@ fn a_reset_clears_the_items_with_the_mesos_and_its_undo_brings_them_back() {
 
     let state = minerva.act(Action::UndoReset).clone();
     assert_eq!(state.exp_tracking.loot.items, vec![tally("Red Potion", 4)]);
+    assert_eq!(state.exp_tracking.loot.items_total, 5);
 }
 
 #[test]

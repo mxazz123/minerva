@@ -103,28 +103,18 @@
               <circle class="you" id="pace-you" r="3.5" />
             </svg>
             <p class="line" id="tracking-deaths" hidden></p>
-            <!-- The Loot, under the EXP figures and the Pace Trace so EXP stays together: the
-                 mesos and Items the Pickup Log says the Session has picked up. Collapsed to its
-                 header at first, with the Session's totals on it; open, the Mesos row and then
-                 the Items. It stays as the player left it across launches. -->
+            <!-- Keep both Session totals and the hourly rate visible when the item list is closed. -->
             <div class="loot" id="loot" hidden>
               <button type="button" class="loot-head" id="loot-head" data-control="toggleLoot" aria-expanded="false" aria-controls="loot-body">
                 <svg class="chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3l5 5-5 5" /></svg>
                 <span class="label">Loot</span>
-                <span class="estimate">(Estimate)</span>
                 <span class="count" id="loot-count"></span>
               </button>
+              <div class="loot-rate" title="Average over active Session time">
+                Average <span class="figure" id="meso-rate"></span> mesos/h
+              </div>
               <div id="loot-body" hidden>
-                <div class="rates" id="meso-rates">
-                  <!-- The mesos the Pickup Log says the Session has picked up, and mesos an hour,
-                       laid out as the rows above are but without their units: the label says what
-                       the first figure is, the "/h" what the second. -->
-                  <div class="row" id="meso-row">
-                    <span class="period">Mesos</span>
-                    <span class="value" id="meso-total"></span><span class="unit"></span>
-                    <span class="value" id="meso-rate"></span><span class="unit per">/h</span>
-                  </div>
-                </div>
+                <p class="loot-note">Keep the Pickup Log visible to count loot.</p>
                 <!-- The Items, the most picked up first, each with its count, in a list five rows
                      tall that scrolls. No rate: Items aren't per hour. -->
                 <ul class="loot-items" id="loot-items" hidden></ul>
@@ -132,7 +122,7 @@
             </div>
             <!-- One of our windows has been over the Pickup Log for a while: said quietly, in the
                  lines' ink, so a dip in mesos an hour has its reason in sight. -->
-            <p class="line" id="tracking-pickup-covered" hidden>The Pickup Log is covered, so some mesos may be missed.</p>
+            <p class="line" id="tracking-pickup-covered" hidden>The Pickup Log is covered. Some loot may be missing.</p>
           </div>
           <div class="map-median" id="map-median">
             <span id="median-label">Map median</span>

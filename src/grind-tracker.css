@@ -238,12 +238,7 @@
   padding: 0 0 0 1px;
 }
 
-/* The Loot section under the Pace Trace: its header plain at rest, as the Best link is, with a
-   chevron that turns down when it is open and the Session's totals after it while it is
-   collapsed, the figures in the rates' bold and their words in the label's. Open, the Mesos
-   row is the rates', and the Items are rows of a name and its tally, the tally in the rates'
-   bold figures, and "+N more" a plain link under them. The rows are as tall as the rates', so
-   the list adds no more height than its Items. */
+/* Keep the Session totals and hourly rate above the collapsible item breakdown. */
 .loot {
   font-size: 12px;
   line-height: 17px;
@@ -254,9 +249,7 @@
   all: unset;
   cursor: pointer;
   white-space: nowrap;
-}
-
-.loot-head {
+  max-width: 100%;
   display: flex;
   align-items: baseline;
   gap: 4px;
@@ -295,22 +288,26 @@
   transform: rotate(90deg);
 }
 
-/* Open, "(Estimate)" beside the label: the Pickup Log can miss pickups, never add one. */
-.loot .estimate {
+.loot .loot-note {
+  margin: 2px 0 2px 13px;
+  font-size: 11px;
   color: var(--ink-3);
 }
 
-.loot:not(.open) .estimate {
-  display: none;
+.loot .count {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  min-width: 0;
 }
 
-.loot .count .figure {
+.loot .figure {
   font-size: 13px;
   font-weight: 700;
   color: var(--ink);
 }
 
-.loot .rates {
+.loot-rate {
   padding-left: 13px;
 }
 
@@ -445,7 +442,7 @@
    ever. Paused or unreadable, they stay bold: the "paused" tag or the note above says so.
    The Best row's figure and the Loot's never step back. */
 .tracking.warming .time-to-level,
-.tracking.warming .rates:not(#meso-rates) .row:not(.best) .value {
+.tracking.warming .rates .row:not(.best) .value {
   font-weight: 400;
 }
 

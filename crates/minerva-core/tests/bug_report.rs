@@ -1799,7 +1799,7 @@ fn a_reports_item_lines_replay_as_loot_through_the_current_item_naming_over_a_wi
     let all = bug_report::loot_of(&recording, Some(&files), 0, u64::MAX);
     assert_eq!((all.item_lines, all.exact), (4, 2));
     assert_eq!(all.items, vec![LootItem { name: "Very Dry Branch".into(), count: 2 }, LootItem { name: "Tree Branch".into(), count: 1 }]);
-    assert_eq!(all.items_total, 3);
+    assert_eq!(all.items_total, 5);
     let [corrected] = &all.corrected[..] else { panic!("{:?}", all.corrected) };
     assert_eq!((corrected.read.as_str(), corrected.item.as_deref(), corrected.lines), ("Very Cir Aranch", Some("Very Dry Branch"), 1));
     assert_eq!(corrected.plain, None, "the plain edits alone would not have named it");
@@ -1808,6 +1808,7 @@ fn a_reports_item_lines_replay_as_loot_through_the_current_item_naming_over_a_wi
     let window = bug_report::loot_of(&recording, Some(&files), 14 * S, 16 * S);
     assert_eq!((window.item_lines, window.exact, window.corrected.len(), window.as_read.len()), (1, 0, 0, 1));
     assert_eq!(window.items, vec![]);
+    assert_eq!(window.items_total, 2);
 
     let none = bug_report::loot_of(&recording, None, 0, u64::MAX);
     assert_eq!(none.exact, 0, "with no item files nothing is named");
